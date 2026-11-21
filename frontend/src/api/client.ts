@@ -1,5 +1,6 @@
 import type {
   Language,
+  IntakeConversation,
   SearchResult,
   SessionDetail,
   SessionKind,
@@ -9,7 +10,7 @@ import type {
 } from "./types";
 
 /** Backend address. Set VITE_API_URL in frontend/.env.local when the API runs elsewhere. */
-const BASE_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const BASE_URL: string = import.meta.env.VITE_API_URL ?? "/api";
 
 /** Error from the server. ``message`` is safe to show the user as it is. */
 export class ApiError extends Error {
@@ -34,6 +35,17 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  startOnboarding: (prompt: string) => request<IntakeConversation>("/onboarding", {
+    method: "POST", body: JSON.stringify({ prompt }),
+  }),
+
+  getOnboarding: (id: string) => request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}`),
+
+  answerOnboarding: (id: string, text: string, revision: number) =>
+    request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {
+      method: "POST", body: JSON.stringify({ text, revision }),
+    }),
+
   listWorkers: () => request<Worker[]>("/workers"),
 
   workerState: (workerId: number, language: Language) =>

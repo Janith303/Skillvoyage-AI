@@ -1,144 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+﻿import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { SessionDetail, SessionStatus, TurnOutcome } from "../api/types";
-import "./flow.css";
+import type { Turn, TurnOutcome } from "../api/types";
+import ConversationMessages from "../components/ConversationMessages";
 
-const KIND_LABEL: Record<string, string> = {
-  interview: "Interview",
-  placement: "Placement check",
-  quest: "Quest",
-  exam: "Exam",
-};
-
-function messageOf(error: unknown): string {
-  return error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
-}
-
-/**
- * Flow steps 2 to 5: one session. Shows the conversation, the answer box while it is open, and
- * the result when it ends. Coach feedback is shown only in quests, never in exams or placement.
- */
+/** Continue the generated roadmap with the existing speaking partner and speech coach. */
 export default function SessionView() {
   const { sessionId } = useParams();
-  const id = Number(sessionId);
-  const [detail, setDetail] = useState<SessionDetail | null>(null);
+  const [params] = useSearchParams();
+  const conversation = params.get("conversation");
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [status, setStatus] = useState("active");
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [last, setLast] = useState<TurnOutcome | null>(null);
-  const agentSpokeAt = useRef(Date.now());
-
-  const refresh = useCallback(async () => {
-    const next = await api.getSession(id);
-    setDetail(next);
-    agentSpokeAt.current = Date.now();
-  }, [id]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [outcome, setOutcome] = useState<TurnOutcome | null>(null);
+  const [savedResult, setSavedResult] = useState<Record<string, unknown> | null>(null);
+  const [guided, setGuided] = useState(false);
 
   useEffect(() => {
-    if (!Number.isInteger(id)) {
-      setError("This session link is not valid.");
-      return;
-    }
-    refresh().catch((cause) => setError(messageOf(cause)));
-  }, [id, refresh]);
+    let current = true;
+    api.getSession(Number(sessionId)).then((value) => {
+      if (current) {
+        setTurns(value.turns);
+        setStatus(value.session.status);
+        setSavedResult(value.session.outcome);
+        setGuided(value.mode === "guided");
+      }
+    }).catch(() => { if (current) setError("We couldn't load this quest. Please return to your roadmap and try again."); });
+    return () => { current = false; };
+  }, [sessionId]);
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const text = draft.trim();
-    if (!text || sending) return;
-    setSending(true);
-    setError(null);
-    // Time since the agent's last line; the server enforces the exam limit, not the browser.
-    const elapsed = (Date.now() - agentSpokeAt.current) / 1000;
+  async function answer() {
+    if (busy || !draft.trim()) return;
+    setBusy(true);
+    setError("");
     try {
-      const outcome = await api.sendAnswer(id, text, elapsed);
-      setLast(outcome);
+      const next = await api.sendAnswer(Number(sessionId), draft.trim());
+      setOutcome(next);
+      setStatus(next.status);
       setDraft("");
-      await refresh();
-    } catch (cause) {
-      setError(messageOf(cause));
-    } finally {
-      setSending(false);
-    }
+      const saved = await api.getSession(Number(sessionId));
+      setTurns(saved.turns);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "We couldn't send your answer. Please try again.");
+    } finally { setBusy(false); }
   }
 
-  if (error && detail === null) {
-    return (
-      <main id="main-content" className="content-page">
-        <h1>Session</h1>
-        <p className="inline-error" role="alert">{error}</p>
-        <Link to="/worker">Back to worker home</Link>
-      </main>
-    );
-  }
-  if (detail === null) {
-    return <main id="main-content" className="content-page"><p className="muted" role="status">Loading session…</p></main>;
-  }
-
-  const { session, turns } = detail;
-  const status: SessionStatus = session.status;
-  const isOpen = status === "active";
-  const showFeedback = session.kind === "quest";
-  const outcome = last?.result ?? session.outcome;
-  const passed = outcome && typeof outcome.passed === "boolean" ? outcome.passed : null;
-  const score = outcome && typeof outcome.score === "number" ? outcome.score : null;
-
-  return (
-    <main id="main-content" className="content-page">
-      <p className="eyebrow">{KIND_LABEL[session.kind] ?? session.kind}</p>
-      <h1>{KIND_LABEL[session.kind] ?? "Session"}</h1>
-
-      <section className="transcript" aria-label="Conversation">
-        {turns.map((turn) => (
-          <div key={turn.index} className={`bubble ${turn.speaker === "worker" ? "worker" : "agent"}${turn.timed_out ? " discarded" : ""}`}>
-            <span className="bubble-who">{turn.speaker === "worker" ? "You" : "Tourist"}</span>
-            <p>{turn.timed_out ? "(answer discarded: too slow)" : turn.text || "(no text)"}</p>
-            {showFeedback && turn.assessment && (
-              <div className="coach-note">
-                <div>{turn.assessment.feedback}</div>
-                {turn.assessment.mistakes.length > 0 && (
-                  <ul>{turn.assessment.mistakes.map((mistake, index) => (
-                    <li key={index}>
-                      <strong>{mistake.wrong}</strong> → {mistake.correct}. {mistake.explanation}
-                      {mistake.pronunciation && <> Say it like: {mistake.pronunciation}</>}
-                    </li>
-                  ))}</ul>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </section>
-
-      {isOpen ? (
-        <form className="glass-panel flow-card" onSubmit={send}>
-          <label className="field">Your answer
-            <textarea
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              maxLength={2000}
-              disabled={sending}
-              placeholder="Type your answer…"
-            />
-          </label>
-          <button className="primary-button" type="submit" disabled={sending || !draft.trim()}>
-            {sending ? "Sending…" : "Send"}
-          </button>
-          {error && <p className="inline-error" role="alert">{error}</p>}
-        </form>
-      ) : (
-        <section className="glass-panel result-panel" aria-live="polite">
-          <h2>{session.kind === "exam" ? "Exam result" : "Session finished"}</h2>
-          {passed !== null && <p>{passed ? "Passed" : "Not passed yet"}{score !== null ? ` · score ${score} out of 100 (pass mark 75)` : ""}</p>}
-          {session.kind === "exam" && passed && <p className="muted">Your badge appears on your worker home.</p>}
-          {last?.plan_summary && <p className="muted">Coach Planner: {last.plan_summary}</p>}
-          <div className="session-actions">
-            <Link className="primary-button" to="/worker">Back to worker home</Link>
-          </div>
-        </section>
-      )}
-    </main>
-  );
+  return <main id="main-content" className="content-page lesson-page">
+    <div className="interview-heading"><div><p className="eyebrow">ONE CONVERSATION AT A TIME</p><h1>Your speaking quest</h1></div><Link className="pill-link" to={conversation ? `/worker?conversation=${conversation}` : "/"}>Back to roadmap</Link></div>
+    {guided && <p className="mode-note"><strong>Guided practice.</strong> Responses are examples and don't verify your language ability.</p>}
+    <section className="glass-panel interview-chat">
+      {turns.length > 0 && <ConversationMessages messages={turns.map((turn) => ({ role: turn.speaker === "agent" ? "assistant" : "user", text: turn.text }))} />}
+      {error && <p className="inline-error" role="alert">{error}</p>}
+      {outcome?.feedback && <div className="lesson-feedback"><strong>Your coach</strong><p>{outcome.feedback.feedback}</p>{outcome.feedback.mistakes.map((mistake, index) => <p key={index}>{mistake.correct} — {mistake.explanation}</p>)}</div>}
+      {status === "active" && turns.length > 0 && <form className="reply-composer" onSubmit={(event) => { event.preventDefault(); void answer(); }}><label className="sr-only" htmlFor="quest-answer">Your answer</label><textarea id="quest-answer" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Reply to your customer…" rows={3} maxLength={4000} disabled={busy} /><div className="reply-actions"><span className="composer-hint" role="status">{busy ? "Your coach is thinking…" : "Practise at your own pace."}</span><button className="primary-button" disabled={busy || !draft.trim()}>Send</button></div></form>}
+      {status === "finalized" && <div className="lesson-feedback" role="status"><h2>Quest finished</h2><p>{(outcome?.result?.passed ?? savedResult?.passed) ? "Well done. This quest is complete." : "Keep practising. Your roadmap has your next step."}</p><Link className="pill-link" to={conversation ? `/worker?conversation=${conversation}` : "/"}>Continue your roadmap</Link></div>}
+    </section>
+  </main>;
 }
