@@ -109,6 +109,8 @@ class Settings:
     max_agent_steps: int = DEFAULT_MAX_AGENT_STEPS
     tuning_path: str = "agents.toml"
     tts_cache_dir: str = "cache/tts"
+    llm_min_interval: float = 0.0
+    """Seconds between model calls. Free tiers allow only a few calls per minute."""
 
     @classmethod
     def from_env(cls) -> Self:
@@ -147,4 +149,5 @@ class Settings:
             providers=tuple(providers),
             tuning_path=os.getenv("SKILLVOYAGE_TUNING", "agents.toml"),
             tts_cache_dir=os.getenv("SKILLVOYAGE_TTS_CACHE", "cache/tts"),
+            llm_min_interval=float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "4") or "4"),
         )

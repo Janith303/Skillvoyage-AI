@@ -73,6 +73,19 @@ export interface WorkerState {
   badges: Badge[];
 }
 
+/** A session with its transcript, as returned by GET /sessions/{id}. */
+export interface SessionDetail {
+  session: {
+    id: number;
+    kind: SessionKind;
+    status: SessionStatus;
+    language: Language | null;
+    level: number | null;
+    outcome: Record<string, unknown> | null;
+  };
+  turns: Turn[];
+}
+
 export interface SearchResult {
   worker_id: number;
   name: string;

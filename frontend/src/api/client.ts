@@ -1,9 +1,9 @@
 import type {
   Language,
   SearchResult,
+  SessionDetail,
   SessionKind,
   TurnOutcome,
-  Turn,
   Worker,
   WorkerState,
 } from "./types";
@@ -46,10 +46,7 @@ export const api = {
     level?: number;
   }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
 
-  getSession: (sessionId: number) =>
-    request<{ session: { id: number; kind: SessionKind; status: string }; turns: Turn[] }>(
-      `/sessions/${sessionId}`,
-    ),
+  getSession: (sessionId: number) => request<SessionDetail>(`/sessions/${sessionId}`),
 
   sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {

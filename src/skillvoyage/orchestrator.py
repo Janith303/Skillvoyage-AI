@@ -186,9 +186,14 @@ class LearningPlatform:
 
         if session.status is SessionStatus.ACTIVE:
             if session.kind in {SessionKind.INTERVIEW, SessionKind.PLACEMENT}:
+                closing = (
+                    "assess_placement with the level you can justify"
+                    if session.kind is SessionKind.PLACEMENT
+                    else "finish_interview with the strengths and goal you heard"
+                )
                 build_specialist(skill_profiler.NAME, self._ctx).run(
-                    f"Session {session_id} has reached its answer limit. Call get_session and "
-                    "finish it now with finish_interview or assess_placement.",
+                    f"Session {session_id} has reached its answer limit. Call get_session, "
+                    f"then do not ask anything else: call {closing} now.",
                     run_id=f"session-{session_id}",
                 )
             else:

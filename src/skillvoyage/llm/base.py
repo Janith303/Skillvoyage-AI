@@ -14,6 +14,8 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any]
+    raw: dict[str, Any] | None = None
+    """The provider's copy of this call. Gemini 3 needs its thought signature sent back."""
 
 
 @dataclass(frozen=True, slots=True)
