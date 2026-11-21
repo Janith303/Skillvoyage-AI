@@ -84,6 +84,8 @@ export interface SessionDetail {
     outcome: Record<string, unknown> | null;
   };
   turns: Turn[];
+  /** "guided" when the demo runs without a live model; the screens say so. */
+  mode?: "guided" | "live";
 }
 
 export interface SearchResult {
