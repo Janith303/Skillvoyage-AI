@@ -1,0 +1,71 @@
+import type {
+  Language,
+  SearchResult,
+  SessionKind,
+  TurnOutcome,
+  Turn,
+  Worker,
+  WorkerState,
+} from "./types";
+
+/** Backend address. Set VITE_API_URL in frontend/.env.local when the API runs elsewhere. */
+const BASE_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
+/** Error from the server. ``message`` is safe to show the user as it is. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${BASE_URL}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", ...init?.headers },
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+    throw new ApiError(response.status, body?.detail ?? `Request failed (${response.status})`);
+  }
+  return (await response.json()) as T;
+}
+
+export const api = {
+  listWorkers: () => request<Worker[]>("/workers"),
+
+  workerState: (workerId: number, language: Language) =>
+    request<WorkerState>(`/workers/${workerId}/state?language=${language}`),
+
+  startSession: (body: {
+    kind: SessionKind;
+    worker_id: number;
+    language?: Language;
+    level?: number;
+  }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
+
+  getSession: (sessionId: number) =>
+    request<{ session: { id: number; kind: SessionKind; status: string }; turns: Turn[] }>(
+      `/sessions/${sessionId}`,
+    ),
+
+  sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
+    request<TurnOutcome>(`/sessions/${sessionId}/answers`, {
+      method: "POST",
+      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds }),
+    }),
+
+  search: (language: Language, town?: string) =>
+    request<SearchResult[]>(
+      `/search?language=${language}${town ? `&town=${encodeURIComponent(town)}` : ""}`,
+    ),
+
+  submitReview: (body: {
+    worker_id: number;
+    language: Language;
+    rating: number;
+    comment: string;
+  }) => request<{ summary: string }>("/reviews", { method: "POST", body: JSON.stringify(body) }),
+};

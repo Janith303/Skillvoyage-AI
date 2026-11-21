@@ -1,0 +1,197 @@
+# SkillVoyage AI: frontend
+
+React + TypeScript + Vite. This folder holds the setup and the screen flow. Visual design is left to the frontend developer; this document only says what each screen does, what the user sees, and what the server returns.
+
+## Setup
+
+Requires Node 18 or newer (we have Node 24).
+
+```powershell
+cd frontend
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # type-check and production build
+```
+
+The app calls the backend at `http://localhost:8000` by default. To change that, copy `.env.example` to `.env.local` and edit `VITE_API_URL`.
+
+The backend does not serve this API yet. Build the screens against the contract in "Backend contract" below; `src/api/types.ts` and `src/api/client.ts` already describe it.
+
+## What is in the scaffold
+
+| Path | Purpose |
+|---|---|
+| `src/App.tsx` | Routes, one per screen in this flow |
+| `src/screens/` | One placeholder file per screen; replace the TODOs |
+| `src/api/types.ts` | Shapes of the data the server returns |
+| `src/api/client.ts` | One function per endpoint; all calls go through here |
+
+## Who uses it
+
+- **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker or guide. Learns a language, proves it with an exam and gets a badge.
+- **Tourist:** a German, Russian or Chinese visitor. Finds a verified local who speaks their language, and leaves a review.
+
+Workers and tourists have no login yet. The demo picks a worker from a list.
+
+---
+
+## Entry: `/`
+
+1. The user sees a welcome message and two choices.
+2. "I am a worker" goes to `/worker`.
+3. "I am a tourist" goes to `/tourist`.
+
+---
+
+## Worker flow
+
+### Step 1: Worker home (`/worker`)
+
+The user picks a worker and a language (German, Russian or Chinese). The screen then shows:
+
+- **Roadmap:** the ordered list of quests for that language, each with its status (pending, done or skipped) and how many tries.
+- **Badges:** each badge with its level, score and expiry date.
+- **Next step:** the Coach Planner's latest suggestion, with the reason it gave.
+- **Actions**, each one a button:
+  - **Interview** always available. Used to discover strengths.
+  - **Placement check** available until the language has a placed level.
+  - **Next quest** available when the roadmap has a pending quest.
+  - **Exam** available only when the server says the worker is ready. If it isn't ready, show the server's reason (for example "finish every quest up to level 2 first") instead of hiding the button.
+
+Choosing an action starts a session and moves to Step 2 with that session open.
+
+### Step 2: Interview (`/worker/session/:id`, kind `interview`)
+
+- The agent speaks first, in the worker's own language.
+- The worker answers in a text box for now. Voice comes later.
+- The conversation continues until the agent finishes the interview. This takes two or three answers.
+- At the end, the screen shows the strengths the agent recorded, labelled **self-described**, and a button back to Home.
+
+### Step 3: Placement check (`/worker/session/:id`, kind `placement`)
+
+- The agent speaks in the target language, as a tourist would.
+- The worker answers in the target language. Coach feedback is not shown during placement.
+- At the end, the screen shows the level found (1 Welcome, 2 Helper, 3 Guide) and how sure the agent is.
+- After the check, the roadmap exists. Go back to Home and show the new roadmap.
+
+### Step 4: Quest (`/worker/session/:id`, kind `quest`)
+
+- The agent speaks first, as a tourist in a situation that fits the worker's job.
+- After each answer, show the coach's feedback before the next line:
+  - three scores (understandable, correct, polite), each out of 100%
+  - a short feedback sentence in the worker's language
+  - each mistake, with the wrong phrase, the correct phrase, an explanation and the pronunciation written in the worker's own script
+- The tourist's next line follows. The difficulty changes by itself from the worker's answers, so show the next line without comment.
+- The quest ends after about five answers, or when the agent ends the situation. The result screen then shows passed or not passed, and the Coach Planner's summary of what comes next.
+- A failed quest stays on the roadmap as pending. Show "try again", not "failed".
+
+### Step 5: Exam (`/worker/session/:id`, kind `exam`)
+
+- The worker is taking a test. There is **no feedback during the exam**, and the tourist does not correct mistakes.
+- Each answer has a time limit of 45 seconds. Show a countdown as a guide. The server decides timeouts. If an answer is too slow, show "(answer discarded: too slow)" in the transcript.
+- The exam ends when the agent ends it. The result screen then shows:
+  - the total score out of 100 and the pass mark of 75
+  - the score for each criterion
+  - **if passed:** the new badge, with its level and expiry date
+  - **if not passed:** the date the worker can try again (one day later), and the criteria that scored lowest
+- The badge is shown **only** when the server reports it. Never show a badge the server did not return.
+
+### Step 6: Back home after a session
+
+- Every session returns to Worker home.
+- The roadmap, badges and next step are reloaded, because the Coach Planner may have changed them.
+
+---
+
+## Tourist flow
+
+### Step T1: Search (`/tourist`)
+
+- The tourist picks a language and, optionally, a town.
+- The screen lists the verified workers the server returns, in the server's order. Do not re-sort in the browser.
+- Each result shows the name, job, town, verified level and score.
+- Strengths the worker has not yet had confirmed by reviews are marked **self-described**.
+- If there are no results, say so and suggest removing the town filter.
+
+### Step T2: Worker card
+
+- Opening a result shows the worker's badges, their strengths (with the same self-described label) and their recent reviews.
+- A voice sample will go here later. For now, leave a placeholder.
+
+### Step T3: Review
+
+- The review form asks for a rating from 1 to 5 and an optional comment.
+- The rule that reviews come only from completed bookings is enforced by the server. The frontend shows the server's message if a review is refused.
+- After a review is accepted, show the Coach Planner's summary, for example "We added a directions quest for this worker."
+
+Booking is not part of this flow yet.
+
+---
+
+## Session states (apply to every session)
+
+```
+Idle -> Starting -> Active (agent speaks) -> Waiting for answer -> Sending -> Active ...
+                                                                       |
+                                                                       v
+                                                              Finished (show result)
+```
+
+- **Starting:** the session is being opened. Show a waiting message.
+- **Active:** the agent has spoken. The answer box is enabled.
+- **Sending:** the answer is with the server. Disable the answer box so the worker cannot send twice.
+- **Finished:** the server returned a result. The answer box is removed. Show the result and a button back to Home.
+
+If the server refuses a step, show its message as it is (for example "It is the agent's turn to speak" or "Retake cooldown: try again on ..."). Keep the session open so the user can recover.
+
+---
+
+## Rules for the frontend
+
+These are part of the flow, not style suggestions.
+
+1. **Never calculate anything in the browser.** Scores, pass or fail, badges, rankings and the roadmap all come from the server.
+2. **Show only what the server returns.** Never show a badge, score or level the server did not send.
+3. **Treat all text as plain text.** Worker and tourist words, and the agent's words, must never be rendered as HTML. Use text, not HTML injection.
+4. **Label unconfirmed strengths as self-described** everywhere they appear.
+5. **Hide coach feedback during exams and placement checks.** It appears only in quests.
+6. **Disable the answer box** while the server is responding and after a session finishes.
+7. **Keep the exam clock informational.** The server decides when an answer is too slow.
+
+---
+
+## Every screen needs these states
+
+- **Loading:** while a request is in progress.
+- **Empty:** when there is nothing to show yet (no roadmap, no badges, no search results).
+- **Error:** when a request fails. Show the server's message when it has one, or a plain fallback when it doesn't.
+- **Demo indicator:** a visible sign that the app is running against the demo data, so nobody mistakes it for live data.
+
+---
+
+## Backend contract
+
+The endpoints the backend should provide. They are a proposal for the next build step, and the frontend types already follow them.
+
+| Method | Path | Body or query | Returns |
+|---|---|---|---|
+| GET | `/workers` | none | `Worker[]` |
+| GET | `/workers/{id}/state` | `?language=de` | `WorkerState` (worker, roadmap, badges) |
+| POST | `/sessions` | `{ kind, worker_id, language?, level? }` | `TurnOutcome` (the agent's first line) |
+| GET | `/sessions/{id}` | none | session status and transcript |
+| POST | `/sessions/{id}/answers` | `{ text, elapsed_seconds? }` | `TurnOutcome` (feedback, next line or result) |
+| GET | `/search` | `?language=de&town=Kandy` | `SearchResult[]` |
+| POST | `/reviews` | `{ worker_id, language, rating, comment }` | `{ summary }` |
+
+**Errors:** a rule the user broke returns a 4xx status with `{ "detail": "message" }`. The frontend shows the `detail` text. A failure inside the server returns a 5xx status.
+
+The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` already does all the work. Each endpoint is a thin wrapper around one of its methods, so the agent code does not change.
+
+---
+
+## Open questions for the team
+
+1. **Login:** none for now, or a simple pick-a-profile screen for the demo?
+2. **Voice:** the browser records the worker's voice and sends it to the server. Do we use the browser's built-in recording, or a library?
+3. **Language of the app itself:** English only for now, or also Sinhala and Tamil for the screens?
+4. **Demo data:** do judges see the seeded workers, or should they be able to create a new worker?
