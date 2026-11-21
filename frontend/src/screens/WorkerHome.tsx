@@ -4,7 +4,7 @@
  */
 export default function WorkerHome() {
   return (
-    <main>
+    <main id="main-content" className="content-page">
       <h1>Worker home</h1>
       <p>TODO: worker and language pickers, roadmap, badges, session buttons.</p>
     </main>

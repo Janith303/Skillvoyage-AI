@@ -7,7 +7,7 @@ import { useParams } from "react-router-dom";
 export default function SessionView() {
   const { sessionId } = useParams();
   return (
-    <main>
+    <main id="main-content" className="content-page">
       <h1>Session {sessionId}</h1>
       <p>TODO: transcript, answer box, coach feedback, result.</p>
     </main>

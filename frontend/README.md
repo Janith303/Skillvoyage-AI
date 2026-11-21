@@ -1,6 +1,6 @@
 # SkillVoyage AI: frontend
 
-React + TypeScript + Vite. This folder holds the setup and the screen flow. Visual design is left to the frontend developer; this document only says what each screen does, what the user sees, and what the server returns.
+React + TypeScript + Vite. The entry screen uses the supplied Argus reference's animated orange waves, glass search panel, and typography, rebranded as **SkillVoyageAI**. Only the visual wave renderer is adapted; Argus runtime connections, BERT modes, uploads, and analysis features are excluded. The remaining sections describe the learning flow and backend contract.
 
 ## Setup
 
@@ -22,7 +22,9 @@ The backend does not serve this API yet. Build the screens against the contract 
 | Path | Purpose |
 |---|---|
 | `src/App.tsx` | Routes, one per screen in this flow |
-| `src/screens/` | One placeholder file per screen; replace the TODOs |
+| `src/screens/` | Search entry and tourist results; worker and session screens remain placeholders |
+| `src/components/` | Shared navigation, theme toggle, icons, and typed WebGL wave background |
+| `src/styles.css` | Responsive dark/light palette, glass surfaces, and page layouts |
 | `src/api/types.ts` | Shapes of the data the server returns |
 | `src/api/client.ts` | One function per endpoint; all calls go through here |
 
@@ -37,9 +39,11 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 
 ## Entry: `/`
 
-1. The user sees a welcome message and two choices.
-2. "I am a worker" goes to `/worker`.
-3. "I am a tourist" goes to `/tourist`.
+1. The user sees the SkillVoyageAI search panel over the animated wave background.
+2. Choose German, Russian, or Chinese, then enter a search; suggestions fill the input. Enter submits, while Shift+Enter adds a line.
+3. Search goes to `/tourist` with the query, language, and recognized town in the URL. Explicit language names in the query override the picker. Tourist results use the API below and show loading, empty, and retry states; a recognized worker role filters those results.
+4. "Learn a language" goes to `/worker`; "Explore verified locals" goes to `/tourist`.
+5. The theme toggle remembers the chosen dark/light appearance. The background respects reduced-motion preferences and has a CSS fallback when WebGL is unavailable.
 
 ---
 

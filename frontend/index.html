@@ -3,7 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SkillVoyage AI</title>
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="description" content="Learn a language, grow your skills, and connect with verified locals in Sri Lanka. SkillVoyageAI brings people together through conversation." />
+    <title>SkillVoyageAI — Local skills. Global connections.</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <script>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem("skillvoyage-theme") === "light" ? "light" : "dark";
+      } catch { document.documentElement.dataset.theme = "dark"; }
+    </script>
   </head>
   <body>
     <div id="root"></div>
