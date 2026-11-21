@@ -1,0 +1,27 @@
+# Per-agent tuning. Edit, save, re-run: no code changes needed.
+# Keys: temperature (0-2, lower = steadier), max_steps (tool-use budget), extra_instructions (text
+# appended to the agent's role prompt). Anything left out uses the platform default.
+
+[defaults]
+temperature = 0.3
+
+[agents.coach_planner]
+temperature = 0.2
+max_steps = 10
+
+[agents.skill_profiler]
+temperature = 0.3
+
+[agents.speaking_partner]
+# A little more variety makes the AI tourist feel less scripted.
+temperature = 0.7
+
+[agents.speech_coach]
+# Grading should be as consistent as possible between students.
+temperature = 0.0
+extra_instructions = """
+Explain every mistake in simple words a market vendor would understand.
+"""
+
+[agents.match_ranking]
+temperature = 0.2

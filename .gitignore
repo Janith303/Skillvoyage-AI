@@ -1,0 +1,60 @@
+# ---------------------------------------------------------------------------
+# Python: environments, bytecode, build output
+# ---------------------------------------------------------------------------
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.eggs/
+
+# ---------------------------------------------------------------------------
+# Tool caches (regenerated automatically)
+# ---------------------------------------------------------------------------
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------------------------------------------------------------------------
+# Secrets: never commit. (.env.example stays tracked because it has no secrets.)
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# ---------------------------------------------------------------------------
+# Local data and generated output
+# ---------------------------------------------------------------------------
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+cache/
+recordings/
+*.log
+
+# Generated audio (cached speech, spike outputs): only source samples belong in git
+*.mp3
+*.wav
+
+# ---------------------------------------------------------------------------
+# Editors, IDEs and operating-system files
+# ---------------------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------------------------------------------------------------------------
+# AI assistant and local tool state
+# ---------------------------------------------------------------------------
+.claude/
+graphify-out/

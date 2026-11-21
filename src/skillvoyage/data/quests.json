@@ -1,0 +1,59 @@
+{
+  "quests": [
+    {
+      "id": "greetings-l1", "title": "Greetings and thanks", "level": 1,
+      "skills": ["greetings", "politeness"], "jobs": [],
+      "brief": "Greet the tourist, say thank you and goodbye, ask where they are from."
+    },
+    {
+      "id": "prices-l1", "title": "Prices and numbers", "level": 1,
+      "skills": ["prices", "numbers"], "jobs": ["vendor", "restaurant", "driver"],
+      "brief": "The tourist asks how much something costs; the worker says prices and numbers clearly."
+    },
+    {
+      "id": "bargaining-l1", "title": "Simple bargaining", "level": 1,
+      "skills": ["bargaining", "prices"], "jobs": ["vendor"],
+      "brief": "The tourist haggles politely over a souvenir, spice or tea; keep it friendly."
+    },
+    {
+      "id": "directions-l2", "title": "Giving directions", "level": 2,
+      "skills": ["directions", "transport"], "jobs": ["driver", "guide", "host"],
+      "brief": "The tourist asks how to reach a place nearby; the worker explains the way and the distance."
+    },
+    {
+      "id": "transport-l2", "title": "Fares and routes", "level": 2,
+      "skills": ["transport", "prices"], "jobs": ["driver"],
+      "brief": "The tourist wants a ride; agree the destination, the fare and the waiting time."
+    },
+    {
+      "id": "checkin-l2", "title": "Check-in and breakfast", "level": 2,
+      "skills": ["check-in", "food"], "jobs": ["host"],
+      "brief": "A guest arrives at the homestay and asks about the room, Wi-Fi and breakfast time."
+    },
+    {
+      "id": "food-order-l2", "title": "Taking a food order", "level": 2,
+      "skills": ["food", "menu"], "jobs": ["restaurant", "host"],
+      "brief": "The tourist asks what is on the menu, mentions an allergy and orders."
+    },
+    {
+      "id": "problems-l2", "title": "Simple problems", "level": 2,
+      "skills": ["problems", "help"], "jobs": [],
+      "brief": "Something small goes wrong (late, lost item, wrong change); the worker helps calmly."
+    },
+    {
+      "id": "history-l3", "title": "Explaining places and history", "level": 3,
+      "skills": ["history", "storytelling"], "jobs": ["guide", "driver"],
+      "brief": "The tourist asks the story behind a temple or fort; the worker explains and answers follow-ups."
+    },
+    {
+      "id": "complaints-l3", "title": "Handling complaints", "level": 3,
+      "skills": ["complaints", "problems"], "jobs": [],
+      "brief": "The tourist is unhappy about a price or service; the worker listens, apologises and fixes it."
+    },
+    {
+      "id": "emergency-l3", "title": "Emergencies", "level": 3,
+      "skills": ["emergency", "help"], "jobs": [],
+      "brief": "A tourist feels ill or has an accident; the worker understands, reassures and gets help."
+    }
+  ]
+}

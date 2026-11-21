@@ -1,0 +1,34 @@
+{
+  "scenarios": [
+    {
+      "id": "driver-de-2-temple", "job": "driver", "level": 2, "language": "de",
+      "situation": "The tourist asks how to get to the Temple of the Tooth and how far it is.",
+      "tourist_opening": "Entschuldigung, wie komme ich am besten zum Zahntempel? Ist es weit von hier?"
+    },
+    {
+      "id": "vendor-de-1-tea", "job": "vendor", "level": 1, "language": "de",
+      "situation": "The tourist asks the price of tea at a market stall and tries to bargain.",
+      "tourist_opening": "Guten Tag! Was kostet dieser Tee? Können Sie mir einen besseren Preis machen?"
+    },
+    {
+      "id": "host-zh-2-checkin", "job": "host", "level": 2, "language": "zh",
+      "situation": "A Chinese guest checks in at a homestay and asks about Wi-Fi and breakfast.",
+      "tourist_opening": "你好，我们预订了两晚。请问有无线网络吗？早餐几点开始？"
+    },
+    {
+      "id": "guide-ru-3-sigiriya", "job": "guide", "level": 3, "language": "ru",
+      "situation": "The tourist asks who built Sigiriya and why.",
+      "tourist_opening": "Расскажите, пожалуйста, кто построил Сигирию и почему?"
+    },
+    {
+      "id": "driver-ru-2-station", "job": "driver", "level": 2, "language": "ru",
+      "situation": "The tourist wants a ride to the train station and asks the price.",
+      "tourist_opening": "Здравствуйте! Сколько стоит поездка до вокзала?"
+    },
+    {
+      "id": "driver-zh-1-station", "job": "driver", "level": 1, "language": "zh",
+      "situation": "A greeting and a price question for a ride to the station.",
+      "tourist_opening": "你好！去火车站多少钱？"
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillvoyage"
+version = "0.1.0"
+description = "SkillVoyage AI: agentic platform that turns local tourism workers' language skills into verified, bookable income."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "openai>=1.50",
+    "python-dotenv>=1.0",
+    "gTTS>=2.5",
+]
+
+[project.optional-dependencies]
+app = ["streamlit>=1.40"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.11"]
+
+[project.scripts]
+skillvoyage-demo = "skillvoyage.cli.demo:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+skillvoyage = ["data/*.json"]
+
+# ---------------------------------------------------------------- quality gates
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "N",        # pep8-naming
+    "D",        # docstrings
+    "UP",       # modern syntax
+    "B",        # bugbear
+    "SIM",      # simplifications
+    "ANN",      # type annotations
+    "RUF",      # ruff-specific
+    "C4",       # comprehensions
+    "PT",       # pytest style
+]
+ignore = [
+    "D203",     # conflicts with D211
+    "D213",     # conflicts with D212
+    "D107",     # __init__ is documented on the class
+    "ANN401",   # tool arguments are legitimately dynamic JSON
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["gtts", "gtts.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

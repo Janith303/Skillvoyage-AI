@@ -1,0 +1,44 @@
+{
+  "_note": "Synthetic demo data only. No real people.",
+  "workers": [
+    {
+      "name": "Nimal", "job": "driver", "town": "Kandy", "support_language": "si",
+      "strengths": ["storytelling", "local knowledge"],
+      "progress": []
+    },
+    {
+      "name": "Kumari", "job": "host", "town": "Ella", "support_language": "si",
+      "strengths": ["hospitality"],
+      "progress": []
+    },
+    {
+      "name": "Saman", "job": "vendor", "town": "Matale", "support_language": "ta",
+      "strengths": ["product knowledge"],
+      "progress": []
+    },
+    {
+      "name": "Ruwan", "job": "driver", "town": "Kandy", "support_language": "si",
+      "strengths": ["punctuality", "friendliness"],
+      "progress": [{"language": "de", "placement": 2, "verified": 2, "quests": 14}],
+      "badge": {"language": "de", "level": 2, "score": 86.0, "days_ago": 60},
+      "reviews": [5, 4, 5, 5],
+      "bookings": {"total": 10, "on_time": 8}
+    },
+    {
+      "name": "Dilini", "job": "guide", "town": "Galle", "support_language": "si",
+      "strengths": ["history", "storytelling"],
+      "progress": [{"language": "zh", "placement": 3, "verified": 3, "quests": 20}],
+      "badge": {"language": "zh", "level": 3, "score": 91.0, "days_ago": 30},
+      "reviews": [5, 5, 4],
+      "bookings": {"total": 5, "on_time": 5}
+    },
+    {
+      "name": "Chaminda", "job": "driver", "town": "Kandy", "support_language": "ta",
+      "strengths": ["local knowledge"],
+      "progress": [{"language": "de", "placement": 1, "verified": 1, "quests": 4}],
+      "badge": {"language": "de", "level": 1, "score": 78.0, "days_ago": 120},
+      "reviews": [3, 4],
+      "bookings": {"total": 5, "on_time": 3}
+    }
+  ]
+}
