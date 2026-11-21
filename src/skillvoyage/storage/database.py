@@ -126,8 +126,8 @@ class Database:
     Only the ``storage`` package should use this class directly.
     """
 
-    def __init__(self, path: str = ":memory:") -> None:
-        self._conn = sqlite3.connect(path)
+    def __init__(self, path: str = ":memory:", *, check_same_thread: bool = True) -> None:
+        self._conn = sqlite3.connect(path, check_same_thread=check_same_thread)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)

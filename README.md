@@ -87,6 +87,20 @@ $env:PYTHONPATH = "src"
 .\.venv\Scripts\python.exe -m skillvoyage.cli.demo --live
 ```
 
+## Run the screens (no API key needed)
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m streamlit run src/skillvoyage/web/app.py
+```
+
+The screens use an offline stub model, so every flow works without internet. Its replies are
+canned, so the words are not meaningful; it proves the wiring. Add keys to `.env` and tick
+"Use live model" in the sidebar to use a real model. The demo data resets when that setting changes.
+
+The Worker screen runs the interview, placement check, quest and exam, and shows the roadmap and
+badges. The Tourist screen searches verified workers and takes a review. Styling is not done yet.
+
 ## Tune the agents
 
 Edit [agents.toml](agents.toml): per-agent `temperature`, `max_steps` and `extra_instructions`,

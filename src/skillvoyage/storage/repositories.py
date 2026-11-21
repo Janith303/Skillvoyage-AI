@@ -73,6 +73,11 @@ class WorkerRepository:
             raise NotFoundError(msg)
         return self._from_row(row)
 
+    def list_all(self) -> list[Worker]:
+        """Return every worker, in id order."""
+        rows = self._db.query_all("SELECT * FROM workers ORDER BY id")
+        return [self._from_row(r) for r in rows]
+
     def set_strengths(self, worker_id: int, strengths: Sequence[str]) -> None:
         """Store self-described strengths (they stay unconfirmed until reviews confirm them)."""
         self.get(worker_id)
