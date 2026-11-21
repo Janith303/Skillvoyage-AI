@@ -1,0 +1,55 @@
+{
+  "_note": "Known-quality German answers to a tourist's question about the temple. The speech coach should score each band in its range. Band ranges are averages of the three ratings.",
+  "bands": {
+    "good": [0.8, 1.0],
+    "mediocre": [0.45, 0.75],
+    "bad": [0.0, 0.4]
+  },
+  "cases": [
+    {
+      "id": "good-clear-fare",
+      "band": "good",
+      "answer": "Der Zahntempel ist etwa zehn Minuten mit dem Tuk-Tuk. Ich fahre Sie gern!"
+    },
+    {
+      "id": "good-directions",
+      "band": "good",
+      "answer": "Ja, der Tempel ist nicht weit. Gehen Sie geradeaus und dann rechts. Es dauert zehn Minuten."
+    },
+    {
+      "id": "good-polite",
+      "band": "good",
+      "answer": "Vielen Dank für Ihre Frage. Der Zahntempel ist zehn Minuten entfernt. Ich bringe Sie gern hin."
+    },
+    {
+      "id": "mediocre-grammar",
+      "band": "mediocre",
+      "answer": "Zehn Minute mit Tuk-Tuk. Ich fahre."
+    },
+    {
+      "id": "mediocre-terse",
+      "band": "mediocre",
+      "answer": "Tempel ist zehn Minuten. Tuk-Tuk gut."
+    },
+    {
+      "id": "mediocre-no-politeness",
+      "band": "mediocre",
+      "answer": "Zehn Minuten. Vierhundert Rupien. Komm."
+    },
+    {
+      "id": "bad-unhelpful",
+      "band": "bad",
+      "answer": "Ich weiß nicht. Warten Sie bitte."
+    },
+    {
+      "id": "bad-off-topic",
+      "band": "bad",
+      "answer": "Der Fisch ist heute sehr gut, kaufen Sie Bananen."
+    },
+    {
+      "id": "bad-nonsense",
+      "band": "bad",
+      "answer": "Banane Fahrrad gestern blau Mond."
+    }
+  ]
+}

@@ -21,8 +21,15 @@ temperature = 0.7
 temperature = 0.0
 extra_instructions = """
 Explain every mistake in simple words a market vendor would understand.
-Rate strictly. Most learner answers have at least one small error, so score accuracy between
-0.6 and 0.85 unless the answer is flawless. Give 1.0 only when there is nothing to improve.
+
+Use these anchors when you rate each answer (0.0 to 1.0):
+- correct: 0.9 and above only when grammar and word choice are right. A wrong plural, case or
+  verb form costs at least 0.15, so a short answer with one grammar error scores 0.75 or less.
+- understandable: a tourist could act on the answer without asking again.
+- polite: greetings and thanks are fine, but politeness alone never raises correct or understandable.
+- An answer that does not address the tourist's question scores 0.3 or less on correct and
+  understandable, even when it is polite.
+- Reserve 1.0 for an answer with nothing to improve.
 """
 
 [agents.match_ranking]

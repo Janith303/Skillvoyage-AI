@@ -66,6 +66,15 @@ class CoachQuestion(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class ReviewBody(BaseModel):
+    """A tourist's review of a worker. Reviews should follow a completed booking (not built yet)."""
+
+    worker_id: int
+    language: TargetLanguage
+    rating: int = Field(ge=1, le=5)
+    comment: str = Field(default="", max_length=500)
+
+
 def create_api(
     ctx: AppContext | None = None,
     intake: IntakeService | None = None,
@@ -246,6 +255,50 @@ def create_api(
                 }
                 for item in context.ranking.rank(language, town)
             ]
+
+    @app.get("/workers")
+    def list_workers() -> list[dict[str, Any]]:
+        """Workers for the demo picker and the tourist directory."""
+        with lock:
+            return [
+                {"id": w.id, "name": w.name, "job": w.job.value, "town": w.town}
+                for w in context.repos.workers.list_all()
+            ]
+
+    @app.get("/workers/{worker_id}/state")
+    def worker_state(
+        worker_id: int, language: TargetLanguage = TargetLanguage.GERMAN
+    ) -> dict[str, Any]:
+        """A worker's roadmap for one language, and their active badges."""
+        with lock:
+            worker = context.repos.workers.get(worker_id)
+            return {
+                "worker": {
+                    "id": worker.id,
+                    "name": worker.name,
+                    "job": worker.job.value,
+                    "town": worker.town,
+                },
+                "roadmap": context.roadmap.summary(worker_id, language),
+                "badges": [
+                    {
+                        "language": b.language.value,
+                        "level": int(b.level),
+                        "score": b.score,
+                        "expires": b.expires_on.isoformat(),
+                    }
+                    for b in context.repos.badges.list_for_worker(worker_id)
+                ],
+            }
+
+    @app.post("/reviews")
+    def review(body: ReviewBody) -> dict[str, str]:
+        """Store a tourist review and let the Coach Planner react to it."""
+        with lock:
+            summary = platform.submit_review(
+                body.worker_id, body.language, body.rating, body.comment
+            )
+            return {"summary": summary}
 
     @app.get("/health")
     def health() -> dict[str, str]:

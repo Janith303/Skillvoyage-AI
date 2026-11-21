@@ -1,10 +1,5 @@
-<<<<<<< HEAD
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-=======
-﻿import { useEffect, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
->>>>>>> 03af1cb38f31560ffeb319b2c95a531b45338fde
 import { api, ApiError } from "../api/client";
 import type { IntakeConversation } from "../api/types";
 import ConversationMessages from "../components/ConversationMessages";

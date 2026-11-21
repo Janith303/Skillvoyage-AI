@@ -3,9 +3,9 @@ import type {
   IntakeConversation,
   CareerJourney,
   SearchResult,
-  SessionDetail,
   SessionKind,
   TurnOutcome,
+  Turn,
   Worker,
   WorkerState,
 } from "./types";
@@ -29,8 +29,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
-    throw new ApiError(response.status, body?.detail ?? `Request failed (${response.status})`);
+    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    // FastAPI reports validation problems as a list; show a plain sentence instead.
+    const detail = typeof body?.detail === "string"
+      ? body.detail
+      : response.status === 422 ? "Please check the values you entered." : undefined;
+    throw new ApiError(response.status, detail ?? `Request failed (${response.status})`);
   }
   return (await response.json()) as T;
 }
@@ -66,14 +70,10 @@ export const api = {
     roadmap_item_id?: number;
   }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
 
-<<<<<<< HEAD
   getSession: (sessionId: number) =>
     request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live" }>(
       `/sessions/${sessionId}`,
     ),
-=======
-  getSession: (sessionId: number) => request<SessionDetail>(`/sessions/${sessionId}`),
->>>>>>> 03af1cb38f31560ffeb319b2c95a531b45338fde
 
   sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {

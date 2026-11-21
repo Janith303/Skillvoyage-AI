@@ -90,9 +90,12 @@ class IntakeService:
     def save_coaching(self, conversation_id: str, message: str, reply: str) -> None:
         """Remember level-aware coaching separately from the initial discovery interview."""
         conversation = self._repository.get(conversation_id)
-        conversation.coach_messages.extend([
-            IntakeMessage("user", message), IntakeMessage("assistant", reply),
-        ])
+        conversation.coach_messages.extend(
+            [
+                IntakeMessage("user", message),
+                IntakeMessage("assistant", reply),
+            ]
+        )
         conversation.coach_messages = conversation.coach_messages[-40:]
         self._repository.save(conversation)
 

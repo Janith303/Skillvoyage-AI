@@ -97,6 +97,16 @@ _PROVIDERS: Final[tuple[_ProviderDefaults, ...]] = (
         "",
         "",
     ),
+    _ProviderDefaults(
+        "openrouter",
+        "OPENROUTER_API_KEY",
+        "OPENROUTER_MODEL",
+        "nvidia/nemotron-3.5-lightning:free",
+        "https://openrouter.ai/api/v1",
+        None,
+        "",
+        "",
+    ),
 )
 
 
@@ -121,7 +131,7 @@ class Settings:
         load_dotenv()
         order = [
             item.strip()
-            for item in os.getenv("LLM_PROVIDER_ORDER", "gemini,groq,qwen").split(",")
+            for item in os.getenv("LLM_PROVIDER_ORDER", "gemini,openrouter,groq,qwen").split(",")
             if item.strip()
         ]
         by_name = {p.name: p for p in _PROVIDERS}

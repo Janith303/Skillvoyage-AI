@@ -73,7 +73,7 @@ def test_tuning_reaches_the_model_and_prompt(make_ctx, tmp_path):
 
 
 def test_settings_read_stt_models(monkeypatch):
-    for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "DASHSCOPE_API_KEY"):
+    for key in ("GEMINI_API_KEY", "GROQ_API_KEY", "DASHSCOPE_API_KEY", "OPENROUTER_API_KEY"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "g")
     monkeypatch.setenv("GROQ_API_KEY", "q")
