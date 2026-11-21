@@ -1,63 +1,99 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import type { FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api";
+import GuideCard from "../components/GuideCard";
 import { LANGUAGE_LABELS, type Language, type SearchResult } from "../types";
 
-const LEVELS: Record<number, string> = { 1: "Welcome", 2: "Helper", 3: "Guide" };
+const LANGUAGES = Object.keys(LANGUAGE_LABELS) as Language[];
 
-/** Find verified local guides by language and town. Only verified (badge-holding) guides appear. */
+/** Verified guides for one language and town. Only guides who passed the exam appear. */
 export default function Search() {
-  const [language, setLanguage] = useState<Language>("de");
-  const [town, setTown] = useState("");
-  const [applied, setApplied] = useState("");
+  const [params, setParams] = useSearchParams();
+  const language: Language = LANGUAGES.find((code) => code === params.get("language")) ?? "de";
+  const town = params.get("town") ?? "";
+  const [draftTown, setDraftTown] = useState(town);
   const [results, setResults] = useState<SearchResult[] | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let current = true;
     setError("");
-    api.search(language, applied || undefined)
+    setResults(null);
+    api.search(language, town || undefined)
       .then((found) => { if (current) setResults(found); })
       .catch((reason: unknown) => {
         if (current) setError(reason instanceof ApiError ? reason.message : "Guides couldn't load. Please try again.");
       });
     return () => { current = false; };
-  }, [language, applied]);
+  }, [language, town]);
+
+  function apply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next = new URLSearchParams({ language });
+    if (draftTown.trim()) next.set("town", draftTown.trim());
+    setParams(next);
+  }
 
   return (
-    <section>
-      <h1>Find a verified local guide</h1>
-      <p className="muted">Every guide here has passed a spoken exam in the language. Strengths marked self-described are not yet confirmed by reviews.</p>
-      <form className="filters" onSubmit={(event) => { event.preventDefault(); setApplied(town.trim()); }}>
-        <label>Language
-          <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-            {(Object.keys(LANGUAGE_LABELS) as Language[]).map((code) => (
-              <option key={code} value={code}>{LANGUAGE_LABELS[code]}</option>
-            ))}
-          </select>
-        </label>
-        <label>Town
-          <input value={town} onChange={(event) => setTown(event.target.value)} placeholder="Any town" maxLength={80} />
-        </label>
-        <button type="submit">Search</button>
-      </form>
+    <div className="stack-xl">
+      <header>
+        <h1 className="page-title">Verified guides</h1>
+        <p className="muted">
+          {LANGUAGE_LABELS[language]} speakers
+          {town ? ` in ${town}` : ""}. Each guide below has passed a spoken exam.
+        </p>
+      </header>
 
-      {error && <p className="error" role="alert">{error}</p>}
-      {results === null && !error && <p className="muted" role="status">Finding guides…</p>}
-      {results?.length === 0 && <p className="muted">No verified guides match yet. Try another town or language.</p>}
-      <ul className="cards">
-        {results?.map((guide) => (
-          <li key={guide.worker_id} className="card">
-            <h2><Link to={`/guides/${guide.worker_id}?language=${language}`}>{guide.name}</Link></h2>
-            <p className="muted">{guide.job} · {guide.town}</p>
-            <p>{LANGUAGE_LABELS[language]} · Level {guide.verified_level} {LEVELS[guide.verified_level]}</p>
-            {guide.strengths.length > 0 && (
-              <p className="muted">{guide.strengths.join(" · ")} ({guide.strengths_status})</p>
-            )}
-            <Link className="button-link" to={`/guides/${guide.worker_id}?language=${language}`}>View and request a trip</Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+      <div className="search-layout">
+        <aside className="card filters" aria-label="Filters">
+          <h2 className="filters-title">Language</h2>
+          <div className="pills" role="radiogroup" aria-label="Language">
+            {LANGUAGES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                role="radio"
+                aria-checked={code === language}
+                className={`pill-toggle${code === language ? " is-on" : ""}`}
+                onClick={() => {
+                  const next = new URLSearchParams({ language: code });
+                  if (town) next.set("town", town);
+                  setParams(next);
+                }}
+              >
+                {LANGUAGE_LABELS[code]}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={apply} className="stack">
+            <label className="field">
+              <span>Town</span>
+              <input value={draftTown} onChange={(event) => setDraftTown(event.target.value)} placeholder="Any town" maxLength={80} />
+            </label>
+            <button className="btn btn-secondary" type="submit">Apply</button>
+          </form>
+        </aside>
+
+        <section aria-live="polite">
+          {error && <p className="alert" role="alert">{error}</p>}
+          {results === null && !error && <p className="muted" role="status">Finding guides…</p>}
+          {results?.length === 0 && (
+            <div className="card empty">
+              <p>No verified guides match yet.</p>
+              <p className="muted">Try another town, or another language.</p>
+            </div>
+          )}
+          {results && results.length > 0 && (
+            <>
+              <p className="muted">{results.length} verified {results.length === 1 ? "guide" : "guides"}</p>
+              <div className="grid-2">
+                {results.map((guide) => <GuideCard key={guide.worker_id} guide={guide} language={language} />)}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }

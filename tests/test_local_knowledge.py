@@ -1,4 +1,4 @@
-"""The local-knowledge file has the structure the platform expects, and nothing is shown unverified."""
+"""The local-knowledge file has the structure the platform expects; nothing is unverified."""
 
 import json
 from importlib import resources
@@ -17,7 +17,9 @@ def test_every_route_has_the_fields_the_screens_need(knowledge):
     for route in knowledge["routes"]:
         assert required <= set(route), route.get("id")
         assert route["stops"], route["id"]
-        assert isinstance(route["days"], int) and route["days"] >= 1
+
+        assert isinstance(route["days"], int)
+        assert route["days"] >= 1
 
 
 def test_route_ids_are_unique(knowledge):

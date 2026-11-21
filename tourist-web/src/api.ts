@@ -1,4 +1,12 @@
-import type { Booking, Guide, GuideState, Language, SearchResult } from "./types";
+import type {
+  AssistantReply,
+  Booking,
+  Guide,
+  GuideState,
+  Language,
+  Route,
+  SearchResult,
+} from "./types";
 
 /** Error from the server; ``message`` is safe to show the user as it is. */
 export class ApiError extends Error {
@@ -22,44 +30,46 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
+const post = <T>(path: string, body: unknown) =>
+  request<T>(path, { method: "POST", body: JSON.stringify(body) });
+
 export const api = {
   guides: () => request<Guide[]>("/workers"),
 
   search: (language: Language, town?: string) =>
-    request<SearchResult[]>(`/search?language=${language}${town ? `&town=${encodeURIComponent(town)}` : ""}`),
+    request<SearchResult[]>(
+      `/search?language=${language}${town ? `&town=${encodeURIComponent(town)}` : ""}`,
+    ),
 
   guideState: (id: number, language: Language) =>
     request<GuideState>(`/workers/${id}/state?language=${language}`),
 
   requestBooking: (body: { worker_id: number; tourist_name: string; language: Language; message: string }) =>
-    request<Booking>("/bookings", { method: "POST", body: JSON.stringify(body) }),
+    post<Booking>("/bookings", body),
 
   booking: (id: number) => request<Booking>(`/bookings/${id}`),
 
   guideInbox: (workerId: number) => request<Booking[]>(`/workers/${workerId}/bookings`),
 
   respond: (bookingId: number, workerId: number, accept: boolean) =>
-    request<Booking>(`/bookings/${bookingId}/respond`, {
-      method: "POST",
-      body: JSON.stringify({ worker_id: workerId, accept }),
-    }),
+    post<Booking>(`/bookings/${bookingId}/respond`, { worker_id: workerId, accept }),
 
   complete: (bookingId: number, workerId: number) =>
-    request<Booking>(`/bookings/${bookingId}/complete`, {
-      method: "POST",
-      body: JSON.stringify({ worker_id: workerId }),
-    }),
+    post<Booking>(`/bookings/${bookingId}/complete`, { worker_id: workerId }),
 
   review: (bookingId: number, rating: number, comment: string) =>
-    request<{ summary: string }>("/reviews", {
-      method: "POST",
-      body: JSON.stringify({ booking_id: bookingId, rating, comment }),
-    }),
+    post<{ summary: string }>("/reviews", { booking_id: bookingId, rating, comment }),
+
+  routes: () => request<Route[]>("/knowledge/routes"),
+
+  etiquette: () => request<string[]>("/knowledge/etiquette"),
+
+  ask: (message: string) => post<AssistantReply>("/assistant", { message }),
 };
 
-const KEY = "skillvoyage-booking-ids";
+const KEY = "trust-guide-booking-ids";
 
-/** Remember this browser's bookings (there is no login yet). Storage can be blocked; that is fine. */
+/** Bookings made in this browser (there are no accounts yet). Storage may be blocked; that's fine. */
 export function savedBookingIds(): number[] {
   try {
     const raw = window.localStorage.getItem(KEY);

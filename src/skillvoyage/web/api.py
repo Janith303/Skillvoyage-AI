@@ -23,10 +23,12 @@ from skillvoyage.errors import LLMError, NotFoundError, SkillVoyageError, Valida
 from skillvoyage.llm.factory import build_llm
 from skillvoyage.llm.stub import StubLLM
 from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
+from skillvoyage.services.assistant import answer as assistant_answer
 from skillvoyage.services.bookings import BookingService
 from skillvoyage.services.exams import ExamService
 from skillvoyage.services.intake import IntakeService
 from skillvoyage.services.journey import JourneyService
+from skillvoyage.services.knowledge import LocalKnowledge
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
@@ -69,8 +71,14 @@ class CoachQuestion(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class AssistantQuestion(BaseModel):
+    """A tourist's question for the travel assistant."""
+
+    message: str = Field(min_length=1, max_length=500)
+
+
 class ReviewBody(BaseModel):
-    """A tourist's review of one completed trip. Only a completed booking can be reviewed."""
+    """A tourist's review of one completed trip. Only completed bookings can be reviewed."""
 
     booking_id: int = Field(gt=0)
     rating: int = Field(ge=1, le=5)
@@ -106,8 +114,10 @@ def create_api(
     """Build the local API; tests inject offline dependencies and an in-memory database."""
     owned_db: Database | None = None
     live = False
+    include_drafts = False
     if ctx is None:
         settings = Settings.from_env()
+        include_drafts = settings.show_draft_knowledge
         live = bool(settings.providers)
         llm = build_llm(settings) if live else StubLLM()
         owned_db = Database(settings.db_path, check_same_thread=False)
@@ -133,6 +143,7 @@ def create_api(
         context = replace(context, exams=ExamService(context.repos, context.clock, certify=False))
     platform = LearningPlatform(context)
     bookings = BookingService(context.repos, context.clock, platform.submit_review)
+    knowledge = LocalKnowledge.load(include_drafts=include_drafts)
     journey = JourneyService(
         context.repos,
         context.sessions,
@@ -374,6 +385,28 @@ def create_api(
         """Review a completed trip once; the Coach Planner then reacts to the feedback."""
         with lock:
             return {"summary": bookings.review(body.booking_id, body.rating, body.comment)}
+
+    @app.get("/knowledge/routes")
+    def knowledge_routes() -> list[dict[str, Any]]:
+        """Routes customers may see: verified ones, plus drafts only in demo mode."""
+        return knowledge.routes()
+
+    @app.get("/knowledge/etiquette")
+    def knowledge_etiquette() -> list[str]:
+        """Etiquette tips for visitors."""
+        return knowledge.etiquette()
+
+    @app.post("/assistant")
+    def assistant(body: AssistantQuestion) -> dict[str, Any]:
+        """Answer from verified local knowledge: retrieve first, then compose with a live model."""
+        with lock:
+            result = assistant_answer(body.message, knowledge, context.llm if live else None, live)
+        shown = [r for r in knowledge.routes() if r["id"] in result.route_ids]
+        return {
+            "reply": result.reply,
+            "routes": shown,
+            "mode": "live" if live else "guided",
+        }
 
     @app.get("/health")
     def health() -> dict[str, str]:

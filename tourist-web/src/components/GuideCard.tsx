@@ -1,0 +1,31 @@
+import { Link } from "react-router-dom";
+import type { Language, SearchResult } from "../types";
+import VerifiedBadge from "./VerifiedBadge";
+
+/** A guide in a list: name, where they work, the verified level, and what they are good at. */
+export default function GuideCard({ guide, language }: { guide: SearchResult; language: Language }) {
+  const initials = guide.name.split(" ").map((part) => part[0]).join("").slice(0, 2);
+  return (
+    <article className="card guide-card">
+      <div className="guide-head">
+        <span className="avatar" aria-hidden="true">{initials}</span>
+        <div>
+          <h3 className="guide-name">{guide.name}</h3>
+          <p className="muted capitalize">{guide.job} · {guide.town}</p>
+        </div>
+      </div>
+      <VerifiedBadge language={language} level={guide.verified_level} />
+      {guide.strengths.length > 0 && (
+        <ul className="chips" aria-label="Strengths">
+          {guide.strengths.map((strength) => <li key={strength} className="chip">{strength}</li>)}
+        </ul>
+      )}
+      <p className="status-note">
+        {guide.strengths_status === "confirmed" ? "Strengths confirmed by travellers" : "Strengths self-described, not yet confirmed"}
+      </p>
+      <Link className="btn btn-secondary btn-block" to={`/guides/${guide.worker_id}?language=${language}`}>
+        View guide
+      </Link>
+    </article>
+  );
+}

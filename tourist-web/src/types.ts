@@ -9,6 +9,12 @@ export const LANGUAGE_LABELS: Record<Language, string> = {
   zh: "Chinese",
 };
 
+export const LEVEL_LABELS: Record<number, string> = {
+  1: "Welcome",
+  2: "Helper",
+  3: "Guide",
+};
+
 export interface Guide {
   id: number;
   name: string;
@@ -27,10 +33,17 @@ export interface SearchResult {
   strengths_status: "confirmed" | "self-described";
 }
 
+export interface GuideBadge {
+  language: Language;
+  level: number;
+  score: number;
+  expires: string;
+}
+
 export interface GuideState {
   worker: Guide;
   roadmap: unknown[];
-  badges: { language: Language; level: number; score: number; expires: string }[];
+  badges: GuideBadge[];
 }
 
 export interface Booking {
@@ -47,4 +60,21 @@ export interface Booking {
   decided_on: string | null;
   completed_on: string | null;
   reviewed: boolean;
+}
+
+export interface Route {
+  id: string;
+  title: string;
+  days: number;
+  region: string;
+  stops: string[];
+  best_for: string[];
+  notes: string;
+  verified: boolean;
+}
+
+export interface AssistantReply {
+  reply: string;
+  routes: Route[];
+  mode: "live" | "guided";
 }

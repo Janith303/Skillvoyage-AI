@@ -120,6 +120,8 @@ class Settings:
     tuning_path: str = "agents.toml"
     tts_cache_dir: str = "cache/tts"
     llm_min_interval: float = 0.0
+    show_draft_knowledge: bool = False
+    """Demo only: show routes a local guide has not verified yet (the assistant then says so)."""
     """Seconds between model calls. Free tiers allow only a few calls per minute."""
 
     @classmethod
@@ -160,4 +162,6 @@ class Settings:
             tuning_path=os.getenv("SKILLVOYAGE_TUNING", "agents.toml"),
             tts_cache_dir=os.getenv("SKILLVOYAGE_TTS_CACHE", "cache/tts"),
             llm_min_interval=float(os.getenv("LLM_MIN_INTERVAL_SECONDS", "4") or "4"),
+            show_draft_knowledge=os.getenv("SHOW_DRAFT_KNOWLEDGE", "").strip().lower()
+            in {"1", "true", "yes"},
         )
