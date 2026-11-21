@@ -1,6 +1,8 @@
 """Client for any OpenAI-compatible chat endpoint (Gemini, Groq, Qwen/DashScope, ...)."""
 
 import json
+import threading
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -12,7 +14,8 @@ from skillvoyage.errors import LLMError
 from skillvoyage.llm.base import ChatMessage, LLMResponse, ToolCall, ToolSpec
 
 _TIMEOUT_SECONDS = 45.0
-_MAX_RETRIES = 1
+_MAX_RETRIES = 6
+"""Free tiers often answer 429 (rate limit) and 503 (busy). The SDK waits and retries."""
 
 
 def _to_payload(message: ChatMessage) -> dict[str, Any]:
@@ -25,8 +28,12 @@ def _to_payload(message: ChatMessage) -> dict[str, Any]:
         }
     payload: dict[str, Any] = {"role": message.role, "content": message.content}
     if message.tool_calls:
+        # Gemini rejects an empty string here; the OpenAI format uses null when a
+        # tool-calling message has no text.
+        payload["content"] = message.content or None
         payload["tool_calls"] = [
-            {
+            call.raw
+            or {
                 "id": call.id,
                 "type": "function",
                 "function": {"name": call.name, "arguments": json.dumps(call.arguments)},
@@ -62,15 +69,28 @@ def _parse_arguments(raw: str | None, tool_name: str) -> dict[str, Any]:
 class OpenAICompatClient:
     """Chat client built on the ``openai`` SDK with a configurable base URL."""
 
-    def __init__(self, settings: ProviderSettings) -> None:
+    def __init__(self, settings: ProviderSettings, min_interval: float = 0.0) -> None:
         self.name = settings.name
         self._model = settings.model
+        self._min_interval = min_interval
+        self._pace_lock = threading.Lock()
+        self._last_call = 0.0
         self._client = OpenAI(
             api_key=settings.api_key,
             base_url=settings.base_url,
             timeout=_TIMEOUT_SECONDS,
             max_retries=_MAX_RETRIES,
         )
+
+    def _pace(self) -> None:
+        """Wait so calls are at least ``min_interval`` seconds apart (free-tier rate limits)."""
+        if self._min_interval <= 0:
+            return
+        with self._pace_lock:
+            wait = self._last_call + self._min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            self._last_call = time.monotonic()
 
     def chat(
         self,
@@ -92,6 +112,7 @@ class OpenAICompatClient:
         if json_mode:
             kwargs["response_format"] = {"type": "json_object"}
         try:
+            self._pace()
             completion = self._client.chat.completions.create(**kwargs)
         except openai.OpenAIError as exc:
             msg = f"{self.name} request failed: {exc}"
@@ -106,6 +127,7 @@ class OpenAICompatClient:
                 id=call.id,
                 name=call.function.name,
                 arguments=_parse_arguments(call.function.arguments, call.function.name),
+                raw=call.model_dump(exclude_none=True),
             )
             for call in (reply.tool_calls or [])
             if call.type == "function"

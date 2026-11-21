@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import type { Language, SearchResult } from "../api/types";
 import Icon from "../components/Icon";
+import "./flow.css";
 
 const LANGUAGES: Record<Language, string> = { de: "German", ru: "Russian", zh: "Chinese" };
 const LEVELS: Record<number, string> = { 1: "Welcome", 2: "Helper", 3: "Guide" };
@@ -73,6 +75,70 @@ export default function TouristSearch() {
             {worker.strengths.length > 0 && <><p className="strengths">{worker.strengths.join(" · ")}</p><p className="strengths-label">Strengths: {worker.strengths_status === "confirmed" ? "confirmed" : "self-described"}</p></>}
           </article>)}
         </div>}
+      {matches.length > 0 && <ReviewForm workers={matches} language={language} />}
     </main>
+  );
+}
+
+/** Tourist review. The server should accept reviews only after a completed booking; not built yet. */
+function ReviewForm({ workers, language }: { workers: SearchResult[]; language: Language }) {
+  const [workerId, setWorkerId] = useState<number | "">("");
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (workerId === "") return;
+    setSending(true);
+    setStatus(null);
+    try {
+      const { summary } = await api.submitReview({
+        worker_id: workerId,
+        language,
+        rating,
+        comment: comment.trim(),
+      });
+      setStatus({ ok: true, text: `Thanks for the review. ${summary}` });
+      setComment("");
+    } catch (cause) {
+      setStatus({
+        ok: false,
+        text: cause instanceof ApiError ? cause.message : "We couldn't save your review. Please try again.",
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section className="glass-panel flow-card" aria-labelledby="review-heading" style={{ marginTop: 28 }}>
+      <h2 id="review-heading">Leave a review</h2>
+      <form onSubmit={submit}>
+        <label className="field">Worker
+          <select value={workerId} onChange={(event) => setWorkerId(event.target.value ? Number(event.target.value) : "")}>
+            <option value="">Choose a worker</option>
+            {workers.map((worker) => (
+              <option key={worker.worker_id} value={worker.worker_id}>{worker.name} · {worker.town}</option>
+            ))}
+          </select>
+        </label>
+        <label className="field">Rating
+          <select value={rating} onChange={(event) => setRating(Number(event.target.value))}>
+            {[5, 4, 3, 2, 1].map((value) => <option key={value} value={value}>{value} / 5</option>)}
+          </select>
+        </label>
+        <label className="field">Comment
+          <textarea value={comment} onChange={(event) => setComment(event.target.value)} maxLength={500} />
+        </label>
+        <button className="primary-button" type="submit" disabled={sending || workerId === ""}>
+          {sending ? "Saving…" : "Submit review"}
+        </button>
+      </form>
+      {status && (
+        <p className={status.ok ? "muted" : "inline-error"} role={status.ok ? "status" : "alert"}>{status.text}</p>
+      )}
+    </section>
   );
 }

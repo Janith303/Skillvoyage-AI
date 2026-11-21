@@ -25,7 +25,7 @@ from skillvoyage.storage.repositories import Repositories
 
 MAX_TURNS: Final[dict[SessionKind, int]] = {
     SessionKind.INTERVIEW: 6,
-    SessionKind.PLACEMENT: 4,
+    SessionKind.PLACEMENT: 3,
     SessionKind.QUEST: 5,
     SessionKind.EXAM: 5,
 }

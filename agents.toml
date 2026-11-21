@@ -21,6 +21,8 @@ temperature = 0.7
 temperature = 0.0
 extra_instructions = """
 Explain every mistake in simple words a market vendor would understand.
+Rate strictly. Most learner answers have at least one small error, so score accuracy between
+0.6 and 0.85 unless the answer is flawless. Give 1.0 only when there is nothing to improve.
 """
 
 [agents.match_ranking]

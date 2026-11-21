@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 import { useEffect, useRef, useState } from "react";
+=======
+﻿import { useEffect, useState } from "react";
+>>>>>>> 03af1cb38f31560ffeb319b2c95a531b45338fde
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Turn, TurnOutcome } from "../api/types";
