@@ -1,0 +1,112 @@
+{
+  "_note": "Starter content written from general knowledge. Every entry stays verified=false until a local guide has checked it. Prices, opening hours and seasons change; never show them to customers without checking.",
+  "routes": [
+    {
+      "id": "kandy-day",
+      "title": "Kandy in one day",
+      "days": 1,
+      "region": "Kandy",
+      "stops": ["Temple of the Sacred Tooth Relic", "Kandy Lake", "Udawattakele Forest Reserve"],
+      "best_for": ["history", "culture"],
+      "notes": "Remove shoes and cover shoulders and knees at the temple. Going early avoids the largest crowds.",
+      "verified": false
+    },
+    {
+      "id": "peradeniya-gardens",
+      "title": "Kandy and the botanical gardens",
+      "days": 1,
+      "region": "Kandy",
+      "stops": ["Royal Botanical Gardens, Peradeniya", "Kandy Lake"],
+      "best_for": ["nature", "families"],
+      "notes": "The gardens are a short tuk-tuk ride from Kandy. Agree the fare before you set off.",
+      "verified": false
+    },
+    {
+      "id": "sigiriya-dambulla",
+      "title": "Sigiriya and Dambulla",
+      "days": 1,
+      "region": "Cultural triangle",
+      "stops": ["Sigiriya Rock Fortress", "Pidurangala Rock (sunrise alternative)", "Dambulla Cave Temple"],
+      "best_for": ["history", "adventure"],
+      "notes": "The Sigiriya climb is steep and hot. Start early, carry water, and wear sensible shoes.",
+      "verified": false
+    },
+    {
+      "id": "kandy-ella-train",
+      "title": "Scenic train from Kandy to Ella",
+      "days": 1,
+      "region": "Hill country",
+      "stops": ["Kandy station", "Nine Arch Bridge", "Ella"],
+      "best_for": ["scenery", "photography"],
+      "notes": "The journey takes most of a day and seats fill early. Reserve ahead and sit on the side facing the view.",
+      "verified": false
+    },
+    {
+      "id": "ella-hills",
+      "title": "Ella hills",
+      "days": 2,
+      "region": "Ella",
+      "stops": ["Nine Arch Bridge", "Little Adam's Peak", "Ella Rock"],
+      "best_for": ["adventure", "nature"],
+      "notes": "The hikes need good shoes and an early start. Weather in the hills changes quickly.",
+      "verified": false
+    },
+    {
+      "id": "tea-country-horton",
+      "title": "Tea country and Horton Plains",
+      "days": 2,
+      "region": "Nuwara Eliya",
+      "stops": ["Nuwara Eliya tea estates", "Horton Plains National Park (World's End)"],
+      "best_for": ["nature", "tea"],
+      "notes": "It is much cooler up here, so bring a jacket. The national park needs a ticket.",
+      "verified": false
+    },
+    {
+      "id": "galle-coast",
+      "title": "Galle Fort and the south coast",
+      "days": 2,
+      "region": "South coast",
+      "stops": ["Galle Fort", "Galle lighthouse", "Unawatuna beach"],
+      "best_for": ["history", "beaches"],
+      "notes": "The fort is a Dutch-era old town, best explored on foot in the late afternoon.",
+      "verified": false
+    },
+    {
+      "id": "safari-yala-udawalawe",
+      "title": "Wildlife safari",
+      "days": 1,
+      "region": "Southern national parks",
+      "stops": ["Udawalawe National Park", "Yala National Park"],
+      "best_for": ["wildlife", "adventure"],
+      "notes": "Book a licensed safari vehicle and a guide. Sightings are never guaranteed.",
+      "verified": false
+    },
+    {
+      "id": "mirissa-whales",
+      "title": "Whale watching from Mirissa",
+      "days": 1,
+      "region": "South coast",
+      "stops": ["Mirissa harbour"],
+      "best_for": ["wildlife", "nature"],
+      "notes": "Boats leave early. The season depends on the time of year, so check before promising a trip.",
+      "verified": false
+    }
+  ],
+  "etiquette": [
+    "Remove shoes before entering any temple, and cover shoulders and knees.",
+    "Do not point your feet at a Buddha statue or pose for photos with your back to it.",
+    "Ask before photographing people, especially at religious events.",
+    "Greet people with a smile and a 'hello' or 'ayubowan'; a few words in the guest's language are always welcome."
+  ],
+  "seasons": [
+    "The south-west monsoon, roughly May to September, brings rain to the west and south coasts. The east coast is usually drier then.",
+    "The hill country stays cooler all year but can be misty or wet at any time.",
+    "Check the season for each route before promising it to a customer."
+  ],
+  "guide_tips": [
+    "Agree the tuk-tuk or driver fare before the journey starts.",
+    "Ask the customer's pace and interests before choosing a route.",
+    "Carry water, sun protection and small change.",
+    "Say what you do not know rather than guessing; customers trust honest guides."
+  ]
+}

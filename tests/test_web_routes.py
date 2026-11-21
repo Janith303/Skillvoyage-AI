@@ -64,12 +64,10 @@ def test_review_is_validated_and_summarised(client):
     )
     assert too_high.status_code == 422  # FastAPI's validation status, as the other routes use
 
-    ok = client.post(
-        "/reviews",
-        json={"worker_id": 4, "language": "de", "rating": 3, "comment": "Directions were unclear."},
+    unbooked = client.post(
+        "/reviews", json={"booking_id": 999, "rating": 3, "comment": "Directions were unclear."}
     )
-    assert ok.status_code == 200
-    assert isinstance(ok.json()["summary"], str)
+    assert unbooked.status_code == 404  # a review needs a real booking (see test_bookings.py)
 
 
 def test_exam_is_refused_before_the_roadmap_is_done(client):

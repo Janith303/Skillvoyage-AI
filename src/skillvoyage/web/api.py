@@ -15,6 +15,7 @@ from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter, LiveProfileInterpreter
 from skillvoyage.agents.learning_coach import run_learning_coach
 from skillvoyage.config import Settings
+from skillvoyage.domain.booking import BookingRequest
 from skillvoyage.domain.intake import ProfileInterpreter
 from skillvoyage.domain.learning import SessionKind, Speaker
 from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
@@ -22,11 +23,13 @@ from skillvoyage.errors import LLMError, NotFoundError, SkillVoyageError, Valida
 from skillvoyage.llm.factory import build_llm
 from skillvoyage.llm.stub import StubLLM
 from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
+from skillvoyage.services.bookings import BookingService
 from skillvoyage.services.exams import ExamService
 from skillvoyage.services.intake import IntakeService
 from skillvoyage.services.journey import JourneyService
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.intake import IntakeRepository
+from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.tuning import Tuning
 
 
@@ -67,12 +70,33 @@ class CoachQuestion(BaseModel):
 
 
 class ReviewBody(BaseModel):
-    """A tourist's review of a worker. Reviews should follow a completed booking (not built yet)."""
+    """A tourist's review of one completed trip. Only a completed booking can be reviewed."""
 
-    worker_id: int
-    language: TargetLanguage
+    booking_id: int = Field(gt=0)
     rating: int = Field(ge=1, le=5)
     comment: str = Field(default="", max_length=500)
+
+
+class BookingRequestBody(BaseModel):
+    """A tourist asks a guide for a trip."""
+
+    worker_id: int
+    tourist_name: str = Field(min_length=1, max_length=60)
+    language: TargetLanguage
+    message: str = Field(min_length=1, max_length=500)
+
+
+class GuideAnswer(BaseModel):
+    """A guide accepts or declines a request."""
+
+    worker_id: int
+    accept: bool
+
+
+class GuideIdentity(BaseModel):
+    """Identifies the guide acting on a booking (demo: no login yet)."""
+
+    worker_id: int
 
 
 def create_api(
@@ -88,6 +112,8 @@ def create_api(
         llm = build_llm(settings) if live else StubLLM()
         owned_db = Database(settings.db_path, check_same_thread=False)
         ctx = AppContext.create(llm, owned_db, tuning=Tuning.load(settings.tuning_path))
+        if not ctx.repos.workers.list_all():  # first start on an empty database: demo guides
+            seed_demo_data(ctx.repos, ctx.clock())
         interpreter: ProfileInterpreter = (
             LiveProfileInterpreter(llm) if live else GuidedProfileInterpreter()
         )
@@ -106,6 +132,7 @@ def create_api(
     if not service.live:
         context = replace(context, exams=ExamService(context.repos, context.clock, certify=False))
     platform = LearningPlatform(context)
+    bookings = BookingService(context.repos, context.clock, platform.submit_review)
     journey = JourneyService(
         context.repos,
         context.sessions,
@@ -291,14 +318,62 @@ def create_api(
                 ],
             }
 
+    def _booking_view(booking: BookingRequest) -> dict[str, Any]:
+        guide = context.repos.workers.get(booking.worker_id)
+        return {
+            "id": booking.id,
+            "worker_id": booking.worker_id,
+            "worker_name": guide.name,
+            "worker_job": guide.job.value,
+            "worker_town": guide.town,
+            "tourist_name": booking.tourist_name,
+            "language": booking.language.value,
+            "message": booking.message,
+            "status": booking.status.value,
+            "requested_on": booking.requested_on.isoformat(),
+            "decided_on": booking.decided_on.isoformat() if booking.decided_on else None,
+            "completed_on": booking.completed_on.isoformat() if booking.completed_on else None,
+            "reviewed": booking.reviewed,
+        }
+
+    @app.post("/bookings")
+    def request_booking(body: BookingRequestBody) -> dict[str, Any]:
+        """A tourist asks a guide for a trip. The guide must still approve it."""
+        with lock:
+            booking = bookings.request(
+                body.worker_id, body.tourist_name, body.language, body.message
+            )
+            return _booking_view(booking)
+
+    @app.get("/bookings/{booking_id}")
+    def get_booking(booking_id: int) -> dict[str, Any]:
+        """One booking, as the tourist sees it."""
+        with lock:
+            return _booking_view(bookings.get(booking_id))
+
+    @app.get("/workers/{worker_id}/bookings")
+    def guide_inbox(worker_id: int) -> list[dict[str, Any]]:
+        """A guide's requests, newest first."""
+        with lock:
+            return [_booking_view(b) for b in bookings.for_guide(worker_id)]
+
+    @app.post("/bookings/{booking_id}/respond")
+    def respond_booking(booking_id: int, body: GuideAnswer) -> dict[str, Any]:
+        """The guide accepts or declines. Nothing is accepted automatically."""
+        with lock:
+            return _booking_view(bookings.respond(booking_id, body.worker_id, body.accept))
+
+    @app.post("/bookings/{booking_id}/complete")
+    def complete_booking(booking_id: int, body: GuideIdentity) -> dict[str, Any]:
+        """The guide marks an accepted trip as completed; only then can the tourist review it."""
+        with lock:
+            return _booking_view(bookings.complete(booking_id, body.worker_id))
+
     @app.post("/reviews")
     def review(body: ReviewBody) -> dict[str, str]:
-        """Store a tourist review and let the Coach Planner react to it."""
+        """Review a completed trip once; the Coach Planner then reacts to the feedback."""
         with lock:
-            summary = platform.submit_review(
-                body.worker_id, body.language, body.rating, body.comment
-            )
-            return {"summary": summary}
+            return {"summary": bookings.review(body.booking_id, body.rating, body.comment)}
 
     @app.get("/health")
     def health() -> dict[str, str]:

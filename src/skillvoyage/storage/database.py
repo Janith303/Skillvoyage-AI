@@ -117,6 +117,20 @@ CREATE TABLE IF NOT EXISTS turns (
     elapsed_seconds REAL,
     UNIQUE (session_id, idx)
 );
+
+CREATE TABLE IF NOT EXISTS booking_requests (
+    id INTEGER PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES workers(id),
+    tourist_name TEXT NOT NULL,
+    language TEXT NOT NULL,
+    message TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('requested', 'accepted', 'declined', 'completed')),
+    requested_on TEXT NOT NULL,
+    decided_on TEXT,
+    completed_on TEXT,
+    responded_on_time INTEGER,
+    reviewed INTEGER NOT NULL DEFAULT 0
+);
 """
 
 

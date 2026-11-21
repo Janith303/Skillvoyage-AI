@@ -23,6 +23,7 @@ from skillvoyage.domain.models import (
     Worker,
 )
 from skillvoyage.errors import NotFoundError
+from skillvoyage.storage.booking_requests import BookingRequestRepository
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.learning_repositories import RoadmapRepository, SessionRepository
 
@@ -378,6 +379,7 @@ class Repositories:
     memory: MemoryRepository
     reviews: ReviewRepository
     bookings: BookingRepository
+    booking_requests: BookingRequestRepository
     roadmap: RoadmapRepository
     sessions: SessionRepository
 
@@ -391,6 +393,7 @@ class Repositories:
             memory=MemoryRepository(db),
             reviews=ReviewRepository(db),
             bookings=BookingRepository(db),
+            booking_requests=BookingRequestRepository(db),
             roadmap=RoadmapRepository(db),
             sessions=SessionRepository(db),
         )
