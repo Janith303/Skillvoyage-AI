@@ -15,14 +15,23 @@ npm run build      # type-check and production build
 
 The app calls the backend at `http://localhost:8000` by default. To change that, copy `.env.example` to `.env.local` and edit `VITE_API_URL`.
 
-The backend does not serve this API yet. Build the screens against the contract in "Backend contract" below; `src/api/types.ts` and `src/api/client.ts` already describe it.
+Start the conversational API in a second terminal from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[api,dev]"
+.\.venv\Scripts\python.exe -m uvicorn skillvoyage.web.api:create_api --factory --host 127.0.0.1 --port 8000
+```
+
+By default, Vite proxies `/api` to `http://127.0.0.1:8000`; `VITE_API_URL` can override this. Configure the same proxy when serving a production build. The API uses the SQLite database selected by `SKILLVOYAGE_DB`, so conversations survive refreshes and server restarts.
+
+With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English phrases, asks a fixed interview, and only recommends provisional beginner practice. It cannot validate proficiency or pronunciation. No placement creates a badge.
 
 ## What is in the scaffold
 
 | Path | Purpose |
 |---|---|
 | `src/App.tsx` | Routes, one per screen in this flow |
-| `src/screens/` | Search entry and tourist results; worker and session screens remain placeholders |
+| `src/screens/` | Prompt entry, saved interview/profile, placement, roadmap, practice sessions, and tourist results |
 | `src/components/` | Shared navigation, theme toggle, icons, and typed WebGL wave background |
 | `src/styles.css` | Responsive dark/light palette, glass surfaces, and page layouts |
 | `src/api/types.ts` | Shapes of the data the server returns |
@@ -39,11 +48,14 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 
 ## Entry: `/`
 
-1. The user sees the SkillVoyageAI search panel over the animated wave background.
-2. Choose German, Russian, or Chinese, then enter a search; suggestions fill the input. Enter submits, while Shift+Enter adds a line.
-3. Search goes to `/tourist` with the query, language, and recognized town in the URL. Explicit language names in the query override the picker. Tourist results use the API below and show loading, empty, and retry states; a recognized worker role filters those results.
-4. "Learn a language" goes to `/worker`; "Explore verified locals" goes to `/tourist`.
-5. The theme toggle remembers the chosen dark/light appearance. The background respects reduced-motion preferences and has a CSS fallback when WebGL is unavailable.
+1. The home page has one free-text prompt, with no language picker, suggestions, or worker/tourist shortcuts. Enter submits; Shift+Enter adds a line.
+2. “I'm a tuk-tuk driver and want to impress German customers” starts a worker interview. Job and target language are inferred on the server; missing information is asked rather than silently defaulted.
+3. `/worker?conversation=…` collects work duration, service areas, and local expertise, showing a self-described professional profile alongside the conversation. Refresh resumes the saved interview. Failed model calls preserve the last saved question and revision.
+4. A complete beginner gets a Level 1 recommendation. Someone claiming prior knowledge answers three target-language questions before the profiler recommends a starting level. Text placement is provisional, not a verified speaking qualification.
+5. The existing catalogue and roadmap service build a job-specific roadmap. “Start your next quest” opens the existing speaking partner and speech coach; completed quests update the saved roadmap.
+6. The theme toggle remembers the chosen appearance. Theme changes remount the canvas with an explicit palette; the light theme uses brighter surfaces and readable dark text. The background respects reduced-motion preferences and has a CSS fallback when WebGL is unavailable.
+
+The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding/{id}`, `POST /onboarding/{id}/answers` (text + revision), `POST /sessions` (quests), `GET /sessions/{id}`, `POST /sessions/{id}/answers`, `GET /search`, and `GET /health`. The broader contracts below remain the roadmap for the other screens.
 
 ---
 
@@ -51,7 +63,7 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 
 ### Step 1: Worker home (`/worker`)
 
-The user picks a worker and a language (German, Russian or Chinese). The screen then shows:
+The current worker screen derives the job and language from the prompt, gathers the worker's experience and local knowledge, and shows the saved profile and roadmap. The manual picker and extra actions below describe the broader planned dashboard contract:
 
 - **Roadmap:** the ordered list of quests for that language, each with its status (pending, done or skipped) and how many tries.
 - **Badges:** each badge with its level, score and expiry date.

@@ -82,7 +82,8 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
                 understandable=_RATING,
                 correct=_RATING,
                 polite=_RATING,
-                feedback="Gut gemacht. (stub)",
+                feedback="Thanks for practising. This is an example response, "
+                "not a language assessment.",
                 mistakes=[],
                 weak_areas=[],
             )
@@ -107,6 +108,11 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
         return _call("end_session", session_id=session_id, reason="enough answers")
     if "say_to_worker" in names and kind in _SPOKEN:
         lines = _SPOKEN[kind]
+        if kind == "quest" and view.get("level") == 1 and view.get("language") == "de":
+            lines = (
+                "Guten Tag! Wie heißen Sie?",
+                "Freut mich! Woher kommen Sie?",
+            )
         text = lines[min(answers, len(lines) - 1)]
         return _call("say_to_worker", session_id=session_id, text=text)
     return None

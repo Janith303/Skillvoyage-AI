@@ -1,6 +1,6 @@
 import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { Link, NavLink } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import GradientWaves from "./GradientWaves";
 import Icon from "./Icon";
 
@@ -8,6 +8,7 @@ type Theme = "dark" | "light";
 
 /** Shared visual shell; only the wave rendering is reused from the reference. */
 export default function AppShell({ children }: { children: ReactNode }) {
+  const isHome = useLocation().pathname === "/";
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === "light" ? "light" : "dark",
   );
@@ -15,7 +16,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      "content", theme === "dark" ? "#0a0a0a" : "#fffaf5",
+      "content", theme === "dark" ? "#0a0a0a" : "#f7f8fb",
     );
     try { localStorage.setItem("skillvoyage-theme", theme); } catch { /* Storage is optional. */ }
   }, [theme]);
@@ -24,13 +25,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
     <div className="app-shell">
       <div className="wave-backdrop" aria-hidden="true">
         <GradientWaves
-          horizonColor={theme === "dark" ? "#1a0a00" : "#fff8ed"}
-          waveColor={theme === "dark" ? "#ff5a00" : "#ffb765"}
-          crestColor={theme === "dark" ? "#ffb000" : "#ffe7c2"}
-          backgroundColor={theme === "dark" ? "#0a0a0a" : "#fffaf5"}
+          key={theme}
+          horizonColor={theme === "dark" ? "#1a0a00" : "#eee3d8"}
+          waveColor={theme === "dark" ? "#ff5a00" : "#df6c19"}
+          crestColor={theme === "dark" ? "#ffb000" : "#ffc37f"}
+          backgroundColor={theme === "dark" ? "#0a0a0a" : "#f7f8fb"}
           lightMode={theme === "light"}
+          grain={theme === "dark" ? 0.2 : 0.04}
           quality="low"
-          dpr={1.5}
+          dpr={1}
+          paused={!isHome}
+          intro={isHome}
+          mouseInteraction={isHome}
+          swellOnClick={isHome}
         />
       </div>
       <a className="skip-link" href="#main-content">Skip to content</a>
@@ -39,19 +46,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <Icon name="compass" />
           <span>SkillVoyage<span className="brand-ai">AI</span></span>
         </Link>
-        <nav className="header-actions" aria-label="Main navigation">
-          <NavLink className="nav-link" to="/worker">For workers</NavLink>
-          <NavLink className="nav-link" to="/tourist">Find a local</NavLink>
+        <div className="header-actions">
           <button
             type="button"
             className="icon-button theme-toggle"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => {
+              const next = theme === "dark" ? "light" : "dark";
+              document.documentElement.dataset.theme = next;
+              setTheme(next);
+            }}
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
             title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
-        </nav>
+        </div>
       </header>
       {children}
       <footer className="app-footer">

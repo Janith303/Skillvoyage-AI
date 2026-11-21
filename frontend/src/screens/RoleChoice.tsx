@@ -1,27 +1,26 @@
-import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { api } from "../api/client";
 import Icon from "../components/Icon";
 
-const SUGGESTIONS = ["A German-speaking driver in Kandy", "A homestay host in Ella", "A local guide in Galle"];
-
-/** Search-first entry adapted from the reference, with SkillVoyage destinations. */
+/** One natural-language prompt starts profile discovery; no role or language picker. */
 export default function RoleChoice() {
   const [query, setQuery] = useState("");
-  const [language, setLanguage] = useState("de");
-  const input = useRef<HTMLTextAreaElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  function search() {
-    if (!query.trim()) return;
-    const params = new URLSearchParams({ q: query.trim(), language });
-    const town = ["Kandy", "Ella", "Galle", "Colombo"].find((name) =>
-      new RegExp(`\\b${name}\\b`, "i").test(query),
-    );
-    if (town) params.set("town", town);
-    if (/\b(russian|russisch)\b/i.test(query)) params.set("language", "ru");
-    if (/\b(chinese|mandarin)\b/i.test(query)) params.set("language", "zh");
-    if (/\b(german|deutsch)\b/i.test(query)) params.set("language", "de");
-    navigate(`/tourist?${params.toString()}`);
+  async function start() {
+    if (!query.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const conversation = await api.startOnboarding(query.trim());
+      navigate(`/worker?conversation=${conversation.id}`);
+    } catch {
+      setError("We couldn't reach your learning coach. Please try again in a moment.");
+      setBusy(false);
+    }
   }
 
   return (
@@ -32,50 +31,33 @@ export default function RoleChoice() {
           <h1 className="page-title">SkillVoyage<span>AI</span></h1>
           <p className="hero-description">Every conversation opens a new world.</p>
         </div>
-        <form className="search-panel glass-panel" role="search" onSubmit={(event) => { event.preventDefault(); search(); }}>
-          <label className="sr-only" htmlFor="local-search">Who would you like to connect with?</label>
+        <form className="search-panel glass-panel" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); void start(); }}>
+          <label className="sr-only" htmlFor="local-search">Tell us about your work and learning goal</label>
           <textarea
-            ref={input}
             id="local-search"
             className="hero-search-input"
-            placeholder="Find a local who speaks your language…"
+            placeholder="Tell me about your work and what you'd like to learn…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                search();
+                void start();
               }
             }}
             rows={2}
-            maxLength={300}
+            maxLength={4000}
+            disabled={busy}
           />
           <div className="search-panel-actions">
-            <label className="language-control">
-              <Icon name="language" />
-              <span className="sr-only">Preferred language</span>
-              <select value={language} onChange={(event) => setLanguage(event.target.value)}>
-                <option value="de">German</option>
-                <option value="ru">Russian</option>
-                <option value="zh">Chinese</option>
-              </select>
-            </label>
-            <button type="submit" className="primary-button search-submit" disabled={!query.trim()} aria-label="Search for verified locals">
-              <Icon name="search" />
+            <span className="composer-hint" role="status">{busy ? "Getting your conversation ready…" : "Your story. Your starting point."}</span>
+            <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy} aria-label="Start your learning plan">
+              <Icon name="compass" />
             </button>
           </div>
         </form>
-        <div className="suggestions" aria-label="Search suggestions">
-          <span className="suggestions-label">Try asking</span>
-          {SUGGESTIONS.map((suggestion) => (
-            <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); input.current?.focus(); }}>{suggestion}</button>
-          ))}
-        </div>
-        <div className="entry-actions">
-          <Link className="pill-link" to="/worker"><Icon name="book" />Learn a language</Link>
-          <Link className="pill-link" to="/tourist"><Icon name="compass" />Explore verified locals</Link>
-        </div>
-        <p className="hero-note">Turn your language skills into opportunities. Discover Sri Lanka through its people.</p>
+        {error && <p className="inline-error" role="alert">{error}</p>}
+        <p className="hero-note">We'll get to know your experience, find your starting level, and build a learning roadmap around you.</p>
       </div>
     </main>
   );

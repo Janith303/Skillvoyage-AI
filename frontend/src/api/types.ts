@@ -1,6 +1,6 @@
 /**
- * Shapes the backend returns. These describe the PROPOSED API (see ../README.md, "Backend
- * contract"). The Python backend does not serve this API yet; update these types when it does.
+ * Shapes used by the React frontend. Onboarding, quest sessions, and search are served by
+ * web/api.py; the broader worker-state and review contracts remain planned.
  */
 
 export type Language = "de" | "ru" | "zh";
@@ -82,4 +82,26 @@ export interface SearchResult {
   score: number;
   strengths: string[];
   strengths_status: "confirmed" | "self-described";
+}
+
+export interface IntakeConversation {
+  id: string;
+  revision: number;
+  stage: "discovery" | "placement" | "ready";
+  awaiting: string;
+  mode: "live" | "guided";
+  messages: { role: "user" | "assistant"; text: string }[];
+  worker_id: number | null;
+  profile: {
+    goal: string;
+    job: Worker["job"] | null;
+    language: Language | null;
+    experience: string;
+    areas: string[];
+    local_knowledge: string;
+    knowledge: "none" | "some" | "comfortable" | null;
+    knowledge_note: string;
+  };
+  placement: { level: number; confidence: number; evidence: string } | null;
+  roadmap: RoadmapItem[];
 }
