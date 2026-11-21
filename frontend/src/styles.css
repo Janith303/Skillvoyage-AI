@@ -141,6 +141,9 @@ select option { background: var(--background); color: var(--foreground); }
 .message-author svg { height: 17px; width: 17px; }
 .chat-message.user { margin-left: 28px; border-radius: 16px; padding: 14px 18px; background: var(--control); border: 1px solid var(--line); }
 .chat-message.user .message-author { color: var(--muted); }
+.home-sent { display: flex; flex-direction: column; gap: 10px; margin: 0 0 18px; }
+.home-sent .chat-message.user { margin-left: 0; margin-right: 28px; }
+.home-sent .composer-hint { padding-left: 4px; }
 .reply-composer { border-top: 1px solid var(--line); padding: 18px 22px; background: color-mix(in srgb, var(--glass) 70%, transparent); }
 .reply-composer textarea { width: 100%; padding: 4px 0; border: 0; outline: none; background: transparent; resize: vertical; min-height: 70px; max-height: 200px; font-size: 1rem; line-height: 1.7; }
 .reply-composer textarea::placeholder { color: var(--placeholder); }

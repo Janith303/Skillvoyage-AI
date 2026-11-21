@@ -6,22 +6,28 @@ import Icon from "../components/Icon";
 /** One natural-language prompt starts profile discovery; no role or language picker. */
 export default function RoleChoice() {
   const [query, setQuery] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
   async function start() {
-    if (!query.trim() || busy) return;
-    setBusy(true);
+    const text = query.trim();
+    if (!text || sent !== null) return;
+    // Show the message straight away and clear the box, so the user sees what was sent.
+    setSent(text);
+    setQuery("");
     setError("");
     try {
-      const conversation = await api.startOnboarding(query.trim());
+      const conversation = await api.startOnboarding(text);
       navigate(`/worker?conversation=${conversation.id}`);
     } catch {
       setError("We couldn't reach your learning coach. Please try again in a moment.");
-      setBusy(false);
+      setQuery(text);
+      setSent(null);
     }
   }
+
+  const busy = sent !== null;
 
   return (
     <main className="landing" id="main-content">
@@ -31,6 +37,17 @@ export default function RoleChoice() {
           <h1 className="page-title">SkillVoyage<span>AI</span></h1>
           <p className="hero-description">Every conversation opens a new world.</p>
         </div>
+
+        {sent !== null && (
+          <div className="home-sent" aria-live="polite">
+            <article className="chat-message user">
+              <div className="message-author">You</div>
+              <p>{sent}</p>
+            </article>
+            <p className="composer-hint" role="status">Getting your conversation ready…</p>
+          </div>
+        )}
+
         <form className="search-panel glass-panel" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); void start(); }}>
           <label className="sr-only" htmlFor="local-search">Tell us about your work and learning goal</label>
           <textarea
@@ -50,7 +67,7 @@ export default function RoleChoice() {
             disabled={busy}
           />
           <div className="search-panel-actions">
-            <span className="composer-hint" role="status">{busy ? "Getting your conversation ready…" : "Your story. Your starting point."}</span>
+            <span className="composer-hint">Your story. Your starting point.</span>
             <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy} aria-label="Start your learning plan">
               <Icon name="compass" />
             </button>
