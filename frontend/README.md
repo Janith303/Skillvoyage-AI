@@ -1,6 +1,6 @@
 # SkillVoyage AI: frontend
 
-React + TypeScript + Vite. The entry screen uses the supplied Argus reference's animated orange waves, glass search panel, and typography, rebranded as **SkillVoyageAI**. Only the visual wave renderer is adapted; Argus runtime connections, BERT modes, uploads, and analysis features are excluded. The remaining sections describe the learning flow and backend contract.
+React + TypeScript + Vite. The entry screen uses the supplied Argus reference's animated waves, glass panel, and typography, rebranded as **SkillVoyageAI** with a blue/cyan palette. Only the visual wave renderer is adapted; Argus runtime connections, BERT modes, uploads, and analysis features are excluded. The remaining sections describe the learning flow and backend contract.
 
 ## Setup
 
@@ -55,7 +55,17 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 5. The existing catalogue and roadmap service build a job-specific roadmap. “Start your next quest” opens the existing speaking partner and speech coach; completed quests update the saved roadmap.
 6. The theme toggle remembers the chosen appearance. Theme changes remount the canvas with an explicit palette; the light theme uses brighter surfaces and readable dark text. The background respects reduced-motion preferences and has a CSS fallback when WebGL is unavailable.
 
-The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding/{id}`, `POST /onboarding/{id}/answers` (text + revision), `POST /sessions` (quests), `GET /sessions/{id}`, `POST /sessions/{id}/answers`, `GET /search`, and `GET /health`. The broader contracts below remain the roadmap for the other screens.
+The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding/{id}`, `POST /onboarding/{id}/answers` (text + revision), `POST /sessions` (quests and assessments), `GET /sessions/{id}`, `POST /sessions/{id}/answers`, `GET /search`, and `GET /health`. The broader contracts below remain the roadmap for the other screens.
+
+### Career roadmap and coaching
+
+After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
+
+- `GET /onboarding/{id}/journey` returns unlocked levels, individual quests, exam eligibility/reasons, scores, badges, weak areas, and the saved next step.
+- `POST /sessions` accepts `kind: quest` and an optional `roadmap_item_id`, or `kind: exam` and `level`. Existing unfinished activities resume rather than creating duplicates. Higher levels require the preceding level assessments; quest ownership and readiness are checked on the server.
+- Assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. These are text assessments; speech recording/verification remains future work.
+- In guided mode, assessments are practice only: they can unlock the preview path, but never issue badges or update verified language levels. With a configured model, the existing examiner, rubric, pass mark, badge expiry, and retake rules apply.
+- `POST /onboarding/{id}/coach` accepts `message`. The scoped agent reads the current job/language/level and weak areas, recommends an available quest, and can add explicitly requested suitable repeat practice. Its tools cannot grant badges or insert locked advanced quests. Coaching history is saved.
 
 ---
 

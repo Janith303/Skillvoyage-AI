@@ -1,6 +1,7 @@
 import type {
   Language,
   IntakeConversation,
+  CareerJourney,
   SearchResult,
   SessionKind,
   TurnOutcome,
@@ -41,6 +42,12 @@ export const api = {
 
   getOnboarding: (id: string) => request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}`),
 
+  getJourney: (id: string) => request<CareerJourney>(`/onboarding/${encodeURIComponent(id)}/journey`),
+
+  askCoach: (id: string, message: string) => request<{
+    reply: string; recommended_item_id: number | null; journey: CareerJourney;
+  }>(`/onboarding/${encodeURIComponent(id)}/coach`, { method: "POST", body: JSON.stringify({ message }) }),
+
   answerOnboarding: (id: string, text: string, revision: number) =>
     request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {
       method: "POST", body: JSON.stringify({ text, revision }),
@@ -56,10 +63,11 @@ export const api = {
     worker_id: number;
     language?: Language;
     level?: number;
+    roadmap_item_id?: number;
   }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
 
   getSession: (sessionId: number) =>
-    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown> }; turns: Turn[]; mode: "guided" | "live" }>(
+    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live" }>(
       `/sessions/${sessionId}`,
     ),
 

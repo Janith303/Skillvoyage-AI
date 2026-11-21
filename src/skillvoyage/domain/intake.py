@@ -51,6 +51,7 @@ class IntakeConversation:
     placement: PlacementAdvice | None = None
     worker_id: int | None = None
     revision: int = 0
+    coach_messages: list[IntakeMessage] = field(default_factory=list)
 
 
 class ProfileInterpreter(Protocol):

@@ -46,6 +46,9 @@ class IntakeRepository:
         profile["areas"] = tuple(profile["areas"])
         raw["profile"] = IntakeProfile(**profile)
         raw["messages"] = [IntakeMessage(**message) for message in raw["messages"]]
+        raw["coach_messages"] = [
+            IntakeMessage(**message) for message in raw.get("coach_messages", [])
+        ]
         advice = raw["placement"]
         raw["placement"] = (
             PlacementAdvice(

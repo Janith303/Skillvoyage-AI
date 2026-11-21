@@ -6,7 +6,7 @@ difficulty changes, exam eligibility and outcomes, so a model cannot break the r
 
 import random
 from collections.abc import Callable, Sequence
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, Final
 
 from skillvoyage.domain.learning import (
@@ -49,6 +49,10 @@ def _check_rating(name: str, value: float) -> None:
         raise ValidationError(msg)
 
 
+def _now_utc() -> datetime:
+    return datetime.now(UTC)
+
+
 class SessionService:
     """Creates sessions and applies the rules to every turn and outcome."""
 
@@ -59,12 +63,14 @@ class SessionService:
         roadmap: RoadmapService,
         clock: Callable[[], date],
         rng: random.Random | None = None,
+        timer: Callable[[], datetime] = _now_utc,
     ) -> None:
         self._repos = repos
         self._scenarios = scenarios
         self._roadmap = roadmap
         self._clock = clock
         self._rng = rng or random.Random()
+        self._timer = timer
 
     # ------------------------------------------------------------------ starting
 
@@ -91,16 +97,29 @@ class SessionService:
             language=language,
         )
 
-    def start_quest(self, worker_id: int, language: TargetLanguage) -> Session:
+    def start_quest(
+        self, worker_id: int, language: TargetLanguage, roadmap_item_id: int | None = None
+    ) -> Session:
         """Open the next quest on the worker's roadmap.
 
         Raises:
             ValidationError: If the roadmap has no pending quest.
         """
         worker = self._repos.workers.get(worker_id)
-        item = self._roadmap.next_item(worker_id, language)
+        item = (
+            self._repos.roadmap.get(roadmap_item_id)
+            if roadmap_item_id is not None
+            else self._roadmap.next_item(worker_id, language)
+        )
         if item is None:
             msg = "No pending quest. Ask the Coach Planner to build or extend the roadmap."
+            raise ValidationError(msg)
+        if (
+            item.worker_id != worker_id
+            or item.language != language
+            or item.status.value != "pending"
+        ):
+            msg = "Choose a pending quest from your own language roadmap."
             raise ValidationError(msg)
         options = self._scenarios.find(worker.job, language, item.level)
         return self._repos.sessions.create(
@@ -128,22 +147,9 @@ class SessionService:
         """
         worker = self._repos.workers.get(worker_id)
         today = self._clock()
-        if not self._roadmap.exam_ready(worker_id, language, level):
-            msg = f"Not ready: finish every quest up to level {int(level)} first"
-            raise ValidationError(msg)
-        held = self._repos.badges.highest_active_level(worker_id, language, today)
-        if held is not None and held >= level:
-            msg = f"Already verified at level {int(held)} until the badge expires"
-            raise ValidationError(msg)
-        last = self._repos.sessions.latest_exam(worker_id, language, level)
-        if last is not None:
-            if last.status is not SessionStatus.FINALIZED:
-                msg = "An exam for this level is already in progress"
-                raise ValidationError(msg)
-            retake_on = last.started_on + timedelta(days=EXAM_COOLDOWN_DAYS)
-            if not last.outcome.get("passed") and today < retake_on:
-                msg = f"Retake cooldown: try again on {retake_on.isoformat()}"
-                raise ValidationError(msg)
+        reason = self.exam_block_reason(worker_id, language, level)
+        if reason:
+            raise ValidationError(reason)
         used = self._repos.sessions.used_scenarios(worker_id, language)
         unseen = [s for s in self._scenarios.find(worker.job, language, level) if s.id not in used]
         return self._repos.sessions.create(
@@ -156,6 +162,29 @@ class SessionService:
             level=level,
             scenario_id=self._rng.choice(unseen).id if unseen else None,
         )
+
+    def exam_block_reason(
+        self, worker_id: int, language: TargetLanguage, level: SpeakingLevel
+    ) -> str | None:
+        """Return the same eligibility reason used when opening an exam, without writing state."""
+        today = self._clock()
+        if not self._roadmap.exam_ready(worker_id, language, level):
+            msg = f"Not ready: finish every quest up to level {int(level)} first"
+            return msg
+        held = self._repos.badges.highest_active_level(worker_id, language, today)
+        if held is not None and held >= level:
+            msg = f"Already verified at level {int(held)} until the badge expires"
+            return msg
+        last = self._repos.sessions.latest_exam(worker_id, language, level)
+        if last is not None:
+            if last.status is not SessionStatus.FINALIZED:
+                msg = "An exam for this level is already in progress"
+                return msg
+            retake_on = last.started_on + timedelta(days=EXAM_COOLDOWN_DAYS)
+            if not last.outcome.get("passed") and today < retake_on:
+                msg = f"Retake cooldown: try again on {retake_on.isoformat()}"
+                return msg
+        return None
 
     # ------------------------------------------------------------------ reading
 
@@ -192,7 +221,7 @@ class SessionService:
 
     def add_agent_turn(self, session_id: int, text: str) -> Turn:
         """Record what the agent says. Only allowed when it is the agent's turn."""
-        self._require(session_id)
+        session = self._require(session_id)
         if not text.strip():
             msg = "The agent's line cannot be empty"
             raise ValidationError(msg)
@@ -200,7 +229,13 @@ class SessionService:
         if turns and turns[-1].speaker is Speaker.AGENT:
             msg = "It is the worker's turn to speak; wait for their answer"
             raise ValidationError(msg)
-        return self._repos.sessions.add_turn(session_id, Speaker.AGENT, text.strip())
+        turn = self._repos.sessions.add_turn(session_id, Speaker.AGENT, text.strip())
+        if session.kind is SessionKind.EXAM:
+            self._repos.sessions.set_outcome(
+                session_id,
+                {**session.outcome, "answer_started_at": self._timer().isoformat()},
+            )
+        return turn
 
     def add_worker_turn(
         self, session_id: int, text: str, elapsed_seconds: float | None = None
@@ -211,6 +246,10 @@ class SessionService:
         if not turns or turns[-1].speaker is Speaker.WORKER:
             msg = "It is the agent's turn to speak"
             raise ValidationError(msg)
+        started_at = session.outcome.get("answer_started_at")
+        if session.kind is SessionKind.EXAM and isinstance(started_at, str):
+            server_elapsed = (self._timer() - datetime.fromisoformat(started_at)).total_seconds()
+            elapsed_seconds = max(elapsed_seconds or 0, server_elapsed)
         timed_out = (
             session.kind is SessionKind.EXAM
             and elapsed_seconds is not None

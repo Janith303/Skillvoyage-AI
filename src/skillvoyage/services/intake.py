@@ -87,6 +87,15 @@ class IntakeService:
         """Resume the conversation, profile, and roadmap from shared memory."""
         return self._view(self._repository.get(conversation_id))
 
+    def save_coaching(self, conversation_id: str, message: str, reply: str) -> None:
+        """Remember level-aware coaching separately from the initial discovery interview."""
+        conversation = self._repository.get(conversation_id)
+        conversation.coach_messages.extend([
+            IntakeMessage("user", message), IntakeMessage("assistant", reply),
+        ])
+        conversation.coach_messages = conversation.coach_messages[-40:]
+        self._repository.save(conversation)
+
     def reply(self, conversation_id: str, text: str, revision: int) -> dict[str, Any]:
         """Save successful turns only; reject duplicated or stale submissions."""
         conversation = self._repository.get(conversation_id)

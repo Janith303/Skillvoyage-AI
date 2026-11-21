@@ -17,9 +17,12 @@ from skillvoyage.storage.repositories import Repositories
 class ExamService:
     """Turns rubric ratings into a pass/fail decision, and a pass into a badge."""
 
-    def __init__(self, repos: Repositories, clock: Callable[[], date]) -> None:
+    def __init__(
+        self, repos: Repositories, clock: Callable[[], date], *, certify: bool = True
+    ) -> None:
         self._repos = repos
         self._clock = clock
+        self._certify = certify
 
     def grade_session(self, session_id: int, criteria: Mapping[str, float]) -> ExamResult:
         """Grade a finished exam session. This is the only path agents can use to earn a badge.
@@ -43,7 +46,12 @@ class ExamService:
         result = self.grade(session.worker_id, session.language, session.level, criteria)
         self._repos.sessions.set_outcome(
             session_id,
-            {"passed": result.passed, "score": result.score, "breakdown": result.breakdown},
+            {
+                "passed": result.passed,
+                "score": result.score,
+                "breakdown": result.breakdown,
+                "practice": not self._certify,
+            },
         )
         self._repos.sessions.set_status(session_id, SessionStatus.FINALIZED)
         return result
@@ -65,7 +73,7 @@ class ExamService:
         score = total_score(criteria)
         passed = is_pass(score)
         badge = None
-        if passed:
+        if passed and self._certify:
             today = self._clock()
             badge = self._repos.badges.issue(
                 worker_id,

@@ -104,4 +104,54 @@ export interface IntakeConversation {
   };
   placement: { level: number; confidence: number; evidence: string } | null;
   roadmap: RoadmapItem[];
+  coach_messages: { role: "user" | "assistant"; text: string }[];
+}
+
+export interface JourneyQuest {
+  id: number;
+  quest_id: string;
+  title: string;
+  level: number;
+  status: "pending" | "done" | "skipped";
+  brief: string;
+  skills: string[];
+  available: boolean;
+  session_id: number | null;
+  attempts: number;
+  added_by: string;
+}
+
+export interface JourneyLevel {
+  level: number;
+  title: string;
+  goal: string;
+  unlocked: boolean;
+  lock_reason: string | null;
+  passed: boolean;
+  completed: number;
+  total: number;
+  quests: JourneyQuest[];
+  exam: {
+    title: string;
+    available: boolean;
+    reason: string | null;
+    passed: boolean;
+    practice: boolean;
+    session_id: number | null;
+    last_result: { passed?: boolean; score?: number; practice?: boolean } | null;
+  };
+}
+
+export interface CareerJourney {
+  worker_id: number;
+  language: Language;
+  current_level: number;
+  completed_quests: number;
+  total_quests: number;
+  levels: JourneyLevel[];
+  practice: boolean;
+  path_complete: boolean;
+  badges: Badge[];
+  weak_areas: string[];
+  next_step: { quest: string; reason: string; level: number } | null;
 }

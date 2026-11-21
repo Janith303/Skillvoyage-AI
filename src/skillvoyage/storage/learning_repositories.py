@@ -297,3 +297,12 @@ class SessionRepository:
             (worker_id, limit),
         )
         return [self._from_row(r) for r in rows]
+
+    def open_for_worker(self, worker_id: int, language: TargetLanguage) -> list[Session]:
+        """Find unfinished sessions so selecting a quest can resume instead of duplicating it."""
+        rows = self._db.query_all(
+            "SELECT * FROM sessions WHERE worker_id = ? AND language = ? "
+            "AND status != ? ORDER BY id DESC",
+            (worker_id, language.value, SessionStatus.FINALIZED.value),
+        )
+        return [self._from_row(row) for row in rows]

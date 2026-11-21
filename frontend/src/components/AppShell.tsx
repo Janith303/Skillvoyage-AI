@@ -16,7 +16,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute(
-      "content", theme === "dark" ? "#0a0a0a" : "#f7f8fb",
+      "content", theme === "dark" ? "#060d1b" : "#f5f8ff",
     );
     try { localStorage.setItem("skillvoyage-theme", theme); } catch { /* Storage is optional. */ }
   }, [theme]);
@@ -26,10 +26,10 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <div className="wave-backdrop" aria-hidden="true">
         <GradientWaves
           key={theme}
-          horizonColor={theme === "dark" ? "#1a0a00" : "#eee3d8"}
-          waveColor={theme === "dark" ? "#ff5a00" : "#df6c19"}
-          crestColor={theme === "dark" ? "#ffb000" : "#ffc37f"}
-          backgroundColor={theme === "dark" ? "#0a0a0a" : "#f7f8fb"}
+          horizonColor={theme === "dark" ? "#07152f" : "#dbe8ff"}
+          waveColor={theme === "dark" ? "#1764de" : "#77a7f3"}
+          crestColor={theme === "dark" ? "#68d7ff" : "#bddfff"}
+          backgroundColor={theme === "dark" ? "#060d1b" : "#f5f8ff"}
           lightMode={theme === "light"}
           grain={theme === "dark" ? 0.2 : 0.04}
           quality="low"

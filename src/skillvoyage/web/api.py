@@ -2,9 +2,9 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from threading import RLock
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,14 +13,18 @@ from pydantic import BaseModel, Field
 
 from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter, LiveProfileInterpreter
+from skillvoyage.agents.learning_coach import run_learning_coach
 from skillvoyage.config import Settings
 from skillvoyage.domain.intake import ProfileInterpreter
-from skillvoyage.domain.models import TargetLanguage
+from skillvoyage.domain.learning import SessionKind, Speaker
+from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
 from skillvoyage.errors import LLMError, NotFoundError, SkillVoyageError, ValidationError
 from skillvoyage.llm.factory import build_llm
 from skillvoyage.llm.stub import StubLLM
-from skillvoyage.orchestrator import LearningPlatform
+from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
+from skillvoyage.services.exams import ExamService
 from skillvoyage.services.intake import IntakeService
+from skillvoyage.services.journey import JourneyService
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.tuning import Tuning
@@ -44,13 +48,22 @@ class SessionStart(BaseModel):
 
     worker_id: int
     language: TargetLanguage
-    kind: str = "quest"
+    kind: Literal["quest", "exam"] = "quest"
+    level: SpeakingLevel | None = None
+    roadmap_item_id: int | None = Field(default=None, gt=0)
 
 
 class SessionAnswer(BaseModel):
     """One answer to a practice conversation."""
 
     text: str = Field(min_length=1, max_length=4000)
+    elapsed_seconds: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+
+
+class CoachQuestion(BaseModel):
+    """A learner's request for level-aware help or focused extra practice."""
+
+    message: str = Field(min_length=1, max_length=4000)
 
 
 def create_api(
@@ -81,7 +94,16 @@ def create_api(
         msg = "An injected context also needs an intake service."
         raise ValueError(msg)
     service, context = intake, ctx
+    if not service.live:
+        context = replace(context, exams=ExamService(context.repos, context.clock, certify=False))
     platform = LearningPlatform(context)
+    journey = JourneyService(
+        context.repos,
+        context.sessions,
+        context.catalogue,
+        context.clock,
+        practice=not service.live,
+    )
     lock = RLock()
 
     @asynccontextmanager
@@ -129,14 +151,62 @@ def create_api(
         with lock:
             return service.reply(conversation_id, body.text, body.revision)
 
+    def ready_worker(conversation_id: str) -> tuple[dict[str, Any], int, TargetLanguage]:
+        state = service.get(conversation_id)
+        if state["stage"] != "ready" or not state["worker_id"] or not state["profile"]["language"]:
+            msg = "Finish your discovery interview before opening your career roadmap."
+            raise ValidationError(msg)
+        return state, state["worker_id"], TargetLanguage(state["profile"]["language"])
+
+    @app.get("/onboarding/{conversation_id}/journey")
+    def learning_journey(conversation_id: str) -> dict[str, Any]:
+        """Read level gates, selectable quests, assessments and career milestones."""
+        with lock:
+            _, worker_id, language = ready_worker(conversation_id)
+            return journey.snapshot(worker_id, language)
+
+    @app.post("/onboarding/{conversation_id}/coach")
+    def coach(conversation_id: str, body: CoachQuestion) -> dict[str, Any]:
+        """Ask a scoped agent to explain, recommend or add suitable extra practice."""
+        with lock:
+            state, worker_id, language = ready_worker(conversation_id)
+            if not body.message.strip():
+                raise ValidationError("Please enter a question for your coach.")
+            response = run_learning_coach(
+                context,
+                journey,
+                worker_id,
+                language,
+                state["profile"],
+                state["coach_messages"],
+                body.message.strip(),
+            )
+            service.save_coaching(conversation_id, body.message.strip(), response["reply"])
+            return response
+
     @app.post("/sessions")
     def start_session(body: SessionStart) -> dict[str, Any]:
-        """Start the next quest from the generated roadmap."""
-        if body.kind != "quest":
-            msg = "This endpoint currently starts practice quests only."
-            raise ValidationError(msg)
+        """Start a selected available quest or assessment, or resume its open session."""
         with lock:
-            return asdict(platform.start_quest(body.worker_id, body.language))
+            active = context.repos.sessions.open_for_worker(body.worker_id, body.language)
+            if body.kind == "quest":
+                item = journey.require_quest(body.worker_id, body.language, body.roadmap_item_id)
+                existing = next((s for s in active if s.roadmap_item_id == item.id), None)
+                if existing is None:
+                    return asdict(platform.start_quest(body.worker_id, body.language, item.id))
+            else:
+                if body.level is None:
+                    raise ValidationError("Choose the level for your assessment.")
+                journey.require_exam(body.worker_id, body.language, body.level)
+                existing = next(
+                    (s for s in active if s.kind is SessionKind.EXAM and s.level == body.level),
+                    None,
+                )
+                if existing is None:
+                    return asdict(platform.start_exam(body.worker_id, body.language, body.level))
+            turns = context.sessions.turns(existing.id)
+            last_line = turns[-1].text if turns and turns[-1].speaker is Speaker.AGENT else None
+            return asdict(TurnOutcome(existing.id, existing.status, last_line))
 
     @app.get("/sessions/{session_id}")
     def get_session(session_id: int) -> dict[str, Any]:
@@ -152,7 +222,10 @@ def create_api(
     def session_answer(session_id: int, body: SessionAnswer) -> dict[str, Any]:
         """Let the speaking partner and speech coach respond to the worker."""
         with lock:
-            return asdict(platform.reply(session_id, body.text))
+            session = context.sessions.get(session_id)
+            if session.kind is SessionKind.EXAM and body.elapsed_seconds is None:
+                raise ValidationError("Assessment answers must include their elapsed time.")
+            return asdict(platform.reply(session_id, body.text, body.elapsed_seconds))
 
     @app.get("/search")
     def search(language: TargetLanguage, town: str | None = None) -> list[dict[str, Any]]:

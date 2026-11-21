@@ -108,11 +108,44 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
         return _call("end_session", session_id=session_id, reason="enough answers")
     if "say_to_worker" in names and kind in _SPOKEN:
         lines = _SPOKEN[kind]
-        if kind == "quest" and view.get("level") == 1 and view.get("language") == "de":
-            lines = (
-                "Guten Tag! Wie heißen Sie?",
-                "Freut mich! Woher kommen Sie?",
-            )
+        if kind in {"quest", "exam"}:
+            examples = {
+                "de": {
+                    1: ("Guten Tag! Wie heißen Sie?", "Freut mich! Woher kommen Sie?"),
+                    2: ("Wie komme ich zum Bahnhof?", "Wie weit ist das? Was kostet die Fahrt?"),
+                    3: (
+                        "Ich bin mit der Fahrt unzufrieden. Können Sie helfen?",
+                        "Vielen Dank. Können Sie mir eine andere Lösung anbieten?",
+                    ),
+                },
+                "ru": {
+                    1: ("Здравствуйте! Как вас зовут?", "Очень приятно! Откуда вы?"),
+                    2: ("Как добраться до вокзала?", "Это далеко? Сколько стоит поездка?"),
+                    3: (
+                        "Я недоволен поездкой. Вы можете помочь?",
+                        "Можете предложить другое решение?",
+                    ),
+                },
+                "zh": {
+                    1: ("你好! 你叫什么名字?", "很高兴认识你! 你来自哪里?"),
+                    2: ("请问去火车站怎么走?", "远吗? 车费多少钱?"),
+                    3: ("我对这次行程不满意。你可以帮忙吗?", "你可以提供其他解决办法吗?"),
+                },
+            }
+            language = str(view.get("language", "de"))
+            level = int(view.get("level") or 1)
+            lines = examples.get(language, examples["de"]).get(level, examples["de"][1])
+            quest = result.get("quest") or {}
+            if kind == "quest" and "prices" in quest.get("skills", []):
+                prices = {
+                    "de": (
+                        "Guten Tag! Was kostet die Fahrt?",
+                        "Ist das der Preis für die ganze Fahrt?",
+                    ),
+                    "ru": ("Здравствуйте! Сколько стоит поездка?", "Это цена за всю поездку?"),
+                    "zh": ("你好! 车费多少钱?", "这是整个行程的价格吗?"),
+                }
+                lines = prices.get(language, prices["de"])
         text = lines[min(answers, len(lines) - 1)]
         return _call("say_to_worker", session_id=session_id, text=text)
     return None
@@ -141,10 +174,39 @@ def _next_call(names: set[str], messages: Sequence[ChatMessage]) -> ToolCall | N
     made = [c.name for m in messages if m.role == "assistant" for c in m.tool_calls]
     text = "\n".join(m.content for m in messages if m.role == "user")
     if not made:
+        if "get_learning_plan" in names:
+            return _call("get_learning_plan")
         if "get_session" in names:
             return _call("get_session", session_id=_first_int(_SESSION_RE, text))
         if "get_worker_state" in names:
             return _call("get_worker_state", worker_id=_first_int(_WORKER_RE, text))
+        return None
+    if made[-1] == "get_learning_plan":
+        data = _last_result(messages)
+        current = re.search(
+            r'<untrusted_data label="worker_message">\n(.*?)\n</untrusted_data>',
+            text,
+            re.S,
+        )
+        request = current.group(1) if current else text
+        plan = data.get("plan", {})
+        options = [q for level in plan.get("levels", []) for q in level["quests"] if q["available"]]
+        catalogue = data.get("practice_catalogue", [])
+        keywords = re.findall(
+            r"greet\w*|price\w*|number\w*|direction\w*|complaint\w*", request.lower()
+        )
+        if re.search(r"extra|repeat|more practice", request, re.I) and catalogue:
+            chosen = next(
+                (q for q in catalogue if any(k[:5] in q["title"].lower() for k in keywords)),
+                catalogue[0],
+            )
+            return _call("add_focused_practice", quest_id=chosen["quest_id"])
+        if options:
+            selected = next(
+                (q for q in options if any(k[:5] in q["title"].lower() for k in keywords)),
+                options[0],
+            )
+            return _call("recommend_quest", item_id=selected["id"])
         return None
     if made[-1] == "get_session":
         return _act_on_session(names, _last_result(messages))
@@ -167,5 +229,32 @@ class StubLLM:
         """Return the next obvious tool call, or a plain final line when nothing is left."""
         call = _next_call({t.name for t in tools}, messages)
         if call is None:
+            if any(t.name == "get_learning_plan" for t in tools):
+                data = _last_result(messages)
+                if "title" in data:
+                    phrases = {"de": "Guten Tag!", "ru": "Здравствуйте!", "zh": "你好!"}
+                    action = "Added focused practice" if data.get("added") else "Try"
+                    greeting = phrases.get(str(data.get("language")), "Hello!")
+                    topic = str(data["title"]).lower()
+                    if "price" in topic or "number" in topic:
+                        greeting = {
+                            "de": "Die Fahrt kostet 400 Rupien. (The ride costs 400 rupees.)",
+                            "ru": "Поездка стоит четыреста рупий. (The ride costs 400 rupees.)",
+                            "zh": "车费是四百卢比。(The ride costs 400 rupees.)",
+                        }.get(str(data.get("language")), greeting)
+                    return LLMResponse(
+                        content=(
+                            f"{action}: {data['title']}. "
+                            f"This fits your Level {data['level']} language path. "
+                            f"A short phrase to practise: {greeting} "
+                            "Open the recommended quest to continue at your own pace."
+                        )
+                    )
+                return LLMResponse(
+                    content=(
+                        "Your available practice is complete. Check your assessment card "
+                        "for the next step. You can also ask for extra practice before it."
+                    )
+                )
             return LLMResponse(content=_FINAL_TEXT)
         return LLMResponse(tool_calls=(call,))

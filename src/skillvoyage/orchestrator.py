@@ -59,9 +59,11 @@ class LearningPlatform:
         session = self._ctx.sessions.start_placement(worker_id, language)
         return self._opened(session.id)
 
-    def start_quest(self, worker_id: int, language: TargetLanguage) -> TurnOutcome:
+    def start_quest(
+        self, worker_id: int, language: TargetLanguage, roadmap_item_id: int | None = None
+    ) -> TurnOutcome:
         """Open the next quest on the worker's roadmap."""
-        session = self._ctx.sessions.start_quest(worker_id, language)
+        session = self._ctx.sessions.start_quest(worker_id, language, roadmap_item_id)
         return self._opened(session.id)
 
     def start_exam(

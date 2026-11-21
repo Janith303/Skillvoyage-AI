@@ -4,20 +4,20 @@
   font-family: "Montserrat", sans-serif;
   color-scheme: dark;
   font-synthesis: none;
-  --background: #0a0a0a;
-  --foreground: #f5f5f4;
-  --primary: #ff8a00;
-  --primary-ink: #17100b;
-  --secondary: #ffb000;
-  --muted: #c2bdb7;
+  --background: #060d1b;
+  --foreground: #edf4ff;
+  --primary: #52b8ff;
+  --primary-ink: #061b31;
+  --secondary: #8cddff;
+  --muted: #a7b8d2;
   --line: rgb(255 255 255 / 12%);
-  --glass: rgb(16 16 16 / 42%);
+  --glass: rgb(10 23 45 / 68%);
   --glass-border: rgb(255 255 255 / 20%);
   --glass-sheen: rgb(255 255 255 / 6%);
-  --control: rgb(24 24 24 / 42%);
-  --control-hover: rgb(38 38 38 / 65%);
-  --placeholder: #b8b1a9;
-  --wave-horizon: #1a0a00;
+  --control: rgb(17 37 65 / 62%);
+  --control-hover: rgb(25 55 91 / 80%);
+  --placeholder: #a5b8d3;
+  --wave-horizon: #07152f;
   --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), inset 0 -1px 0 rgb(255 255 255 / 3.5%), 0 12px 40px rgb(0 0 0 / 25%);
   background: var(--background);
   color: var(--foreground);
@@ -25,21 +25,21 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f7f8fb;
-  --foreground: #241a14;
-  --primary: #bd4700;
+  --background: #f5f8ff;
+  --foreground: #11223e;
+  --primary: #1764cc;
   --primary-ink: #fff;
-  --secondary: #a33b00;
-  --muted: #60554d;
-  --line: rgb(65 35 15 / 16%);
+  --secondary: #1354ad;
+  --muted: #51627c;
+  --line: rgb(48 83 140 / 18%);
   --glass: rgb(255 255 255 / 82%);
-  --glass-border: rgb(113 77 45 / 24%);
+  --glass-border: rgb(48 83 140 / 24%);
   --glass-sheen: rgb(255 255 255 / 30%);
   --control: rgb(255 255 255 / 76%);
-  --control-hover: rgb(255 242 227 / 92%);
-  --placeholder: #62574f;
-  --wave-horizon: #fff8ed;
-  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 95%), 0 12px 40px rgb(78 41 13 / 10%);
+  --control-hover: rgb(227 239 255 / 95%);
+  --placeholder: #50647e;
+  --wave-horizon: #dbe8ff;
+  --glass-shadow: inset 0 1px 0 rgb(255 255 255 / 95%), 0 12px 40px rgb(24 58 110 / 10%);
 }
 
 * { box-sizing: border-box; }

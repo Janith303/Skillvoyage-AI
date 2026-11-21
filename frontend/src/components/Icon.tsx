@@ -1,10 +1,15 @@
 import type { SVGProps } from "react";
 
-type IconName = "compass" | "search" | "sun" | "moon" | "language" | "book" | "pin" | "shield";
+type IconName = "compass" | "search" | "sun" | "moon" | "language" | "book" | "pin" | "shield" | "lock" | "check" | "sparkles" | "flag" | "clock";
 
 /** Small, consistent line icons without an additional runtime dependency. */
 export default function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   const paths = {
+    lock: <><rect x="5" y="10" width="14" height="11" rx="3" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /><path d="M12 14v3" /></>,
+    check: <path d="m5 12 4 4L19 6" />,
+    sparkles: <><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z" /><path d="m20 2 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z" /></>,
+    flag: <><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" /></>,
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     compass: <><circle cx="12" cy="12" r="9" /><path d="m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z" /></>,
     search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
     sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></>,
