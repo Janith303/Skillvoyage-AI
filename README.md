@@ -1,117 +1,200 @@
 # SkillVoyage AI
 
-Agentic platform that takes a local tourism worker from their real language level to a verified
-spoken skill and onto a tourist booking site. Competition build for INNOHACK 26 (Team Alpha).
-Full plan: [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md). Rules for contributors:
-[docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md).
+An agentic platform that takes a Sri Lankan tourism worker (tuk-tuk driver, vendor, homestay host,
+guide) from their real language level to a verified spoken skill, and then connects them to
+tourists through a separate booking site. Competition build for INNOHACK 26, Team Alpha.
 
-## What exists today: the agentic platform
+Languages taught: German, Russian and Chinese. Explanations are planned in Sinhala and Tamil.
+
+Rules for contributors: [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)
+
+## What is in the repo
+
+| Part | Folder | What it is |
+|---|---|---|
+| Agentic platform | `src/skillvoyage/` | Agents, rules, memory, roadmap, exams, ranking, booking rules |
+| API | `src/skillvoyage/web/api.py` | One FastAPI app used by both websites |
+| Worker site | `frontend/` | React app: onboarding, roadmap, quests, exams (SkillVoyageAI) |
+| Tourist booking site | `tourist-web/` | React app: find a verified guide, request a trip, review (Trust Guide) |
+| Tests | `tests/` | 126 tests, all offline (no API key needed) |
+
+The tourist site's name is set in one place, `tourist-web/src/brand.ts`.
+
+## Quick start (Windows PowerShell)
+
+You need Python 3.12 or newer, and Node.js 18 or newer. Run all commands from the project folder.
+
+**1. Set up Python once:**
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install openai python-dotenv gTTS fastapi uvicorn httpx pytest ruff mypy streamlit
+```
+
+**2. Start the API** (keep this terminal open):
+
+```powershell
+$env:PYTHONPATH = "src"
+.\.venv\Scripts\python.exe -m uvicorn skillvoyage.web.api:create_api --factory --host 127.0.0.1 --port 8000
+```
+
+Check it is running: http://127.0.0.1:8000/health should answer `{"status":"ok", ...}`.
+
+**3. Start the worker site** (second terminal):
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173
+
+**4. Start the tourist site** (third terminal):
+
+```powershell
+cd tourist-web
+npm install
+npm run dev
+```
+
+Open http://localhost:5174
+
+Both websites reach the API through `/api`, which the Vite dev server forwards to port 8000.
+
+## Settings (`.env`)
+
+Create a file called `.env` in the project folder. Only the lines you need are required, and the
+file is git-ignored, so keys are never committed.
+
+```
+# Models (any one provider with a key is enough)
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+OPENROUTER_API_KEY=your-key
+OPENROUTER_MODEL=nvidia/nemotron-3.5-lightning:free
+GROQ_API_KEY=your-key
+DASHSCOPE_API_KEY=your-key
+
+# Which providers to try, in order. Use a single space to force the offline model.
+LLM_PROVIDER_ORDER=gemini,openrouter,groq,qwen
+
+# Seconds between model calls. Free tiers allow only a few calls a minute.
+LLM_MIN_INTERVAL_SECONDS=4
+
+# Demo only: show local routes that a guide has not checked yet (the assistant says so).
+SHOW_DRAFT_KNOWLEDGE=1
+```
+
+With no key set, or with `LLM_PROVIDER_ORDER` set to a single space, the API runs the **offline
+model**. Every screen and rule still works. The offline model's words are canned, so use a real
+model to judge the quality of the language.
+
+Free-tier limits change often. If a model answers "busy" or "rate limit", wait a minute or switch
+to another provider in `LLM_PROVIDER_ORDER`.
+
+## How the platform works
 
 One supervisor and four specialists share one memory (SQLite). Every agent is the same small loop
-(`agents/base.py`): the model picks a tool, the code runs it, the result goes back to the model.
-`orchestrator.LearningPlatform` is the single entry point a screen calls.
+(`agents/base.py`): the model picks a tool, the code runs it, and the result goes back to the model.
+`orchestrator.LearningPlatform` is the single entry point the API calls.
 
-```
- worker  --answer-->  LearningPlatform  --runs-->  agents  --tools-->  session engine + shared memory
-                                          |
-   interview / placement  -> Skill Profiler   (adaptive questions, real level)
-   quest                  -> Speaking Partner (AI tourist, difficulty follows answers)
-                             Speech Coach     (per-answer feedback in Sinhala/Tamil + pronunciation)
-   exam                   -> Speaking Partner (fresh situation, no hints) + Speech Coach (rubric)
-   after EVERY session and review -> Coach Planner (reads memory, edits the roadmap, picks next step)
-```
+- **Onboarding** (`services/intake.py`, `agents/intake_profiler.py`): a conversation that finds the
+  worker's work, goals and language experience.
+- **Placement and roadmap:** a spoken check places the worker at a level. The Coach Planner builds a
+  personal roadmap from that level.
+- **Quests** (`services/sessions.py`): an AI tourist speaks in a job-matched situation. The difficulty
+  follows the answers, and the Speech Coach gives feedback with pronunciation.
+- **Exams:** a fresh situation, a 45-second limit per answer, and no feedback until the end. Code,
+  not the model, decides the score and the pass.
+- **Coaching** (`agents/learning_coach.py`): answers questions about the roadmap and adds practice.
+- **Booking** (`services/bookings.py`): a tourist requests a verified guide. The guide accepts or
+  declines, marks the trip complete, and only then can the tourist review it.
+- **Assistant and local knowledge** (`services/assistant.py`, `services/knowledge.py`): answers
+  come from checked local routes only. This is retrieval first, so the model never invents a route.
 
-The Coach Planner can: build a roadmap from the placed level, insert a focused quest after a weak
-review, skip mastered quests, check exam readiness and choose the language by season.
-
-Rules are plain code, not prompts, so no model can bend them: turn order, the 45-second exam
-answer limit, difficulty moves one step at a time, exam eligibility (all quests done, level not
-already verified, one exam at a time, retake cooldown), a pass mark of 75, badges only from
-`ExamService.grade_session` on an ended exam, ranking weights 40/30/15/15, 12-month badge expiry.
-Worker speech is only ever passed to agents as untrusted data.
+Rules are plain code, not prompts, so no model can bend them: turn order, the exam time limit,
+difficulty moving one step at a time, exam eligibility (every quest done, one exam at a time,
+retake cooldown), a pass mark of 75, badges only from `ExamService` on an ended exam, ranking weights
+40/30/15/15, a 12-month badge expiry, and reviews only after a completed trip. Anything a user or
+tourist types is passed to the agents as untrusted data (`safety.py`).
 
 ## Layout
 
 ```
 src/skillvoyage/
-  config.py        settings + constants (only place that reads env vars)
-  errors.py        project exceptions
-  safety.py        prompt-injection guard
-  domain/          pure data types
-  storage/         SQLite schema, repositories (the only SQL), demo seed
-  services/        scoring, exams, ranking, season demand, scenarios, quest catalogue,
-                   roadmap, session engine
-  llm/             provider-neutral client, OpenAI-compatible adapter, fallback router, scripted model
-  audio/           speech-to-text (Gemini chat audio, Whisper), gTTS text-to-speech with cache
-  tuning.py        per-agent settings loaded from agents.toml
-  agents/          agent loop, tools, planner, 4 specialists, registry, session tools
-  orchestrator.py  LearningPlatform: start/answer sessions, reviews, re-planning
-  cli/             demo
-  data/            scenarios.json, seed_workers.json (synthetic)
-tests/             offline tests (no API key needed)
-docs/              plan and standards
+  config.py          settings and constants (the only place that reads env vars)
+  orchestrator.py    LearningPlatform: sessions, reviews and re-planning
+  tuning.py          per-agent settings loaded from agents.toml
+  safety.py          untrusted-input wrapper
+  agents/            agent loop, tools, Coach Planner, specialists, learning coach
+  services/          scoring, exams, ranking, roadmap, sessions, bookings, intake, journey,
+                     assistant, local knowledge, season demand, scenarios
+  domain/            plain data types (sessions, bookings, intake, models)
+  storage/           SQLite schema and repositories (the only place with SQL), demo seed
+  llm/               provider-neutral client, OpenAI-compatible adapter, fallback router,
+                     offline stub model
+  audio/             speech-to-text and text-to-speech (wired in the modules, not yet in sessions)
+  web/api.py         the HTTP API used by both websites
+  web/app.py         older Streamlit screens (offline prototype)
+  cli/               command-line tools (see below)
+  data/              quests, scenarios, seed guides, local knowledge, calibration answers
+frontend/            worker site (React, Vite, TypeScript)
+tourist-web/        tourist booking site (React, Vite, TypeScript)
+tests/               automated tests
+docs/CODING_STANDARDS.md
+agents.toml          per-agent tuning
 ```
 
-## Run it (Windows PowerShell)
+## Command-line tools
+
+Run these from the project folder with `$env:PYTHONPATH = "src"` set first.
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install openai python-dotenv gTTS pytest ruff mypy
-$env:PYTHONPATH = "src"
-
-# Watch the agents work, offline (scripted decisions, real tools and rules):
+# Watch the agents work through a whole journey, with scripted decisions (no key needed)
 .\.venv\Scripts\python.exe -m skillvoyage.cli.demo
 
-# Same scenes with a real model: copy .env.example to .env, add a key, then:
-.\.venv\Scripts\python.exe -m skillvoyage.cli.demo --live
+# A real journey with the live model: interview, placement check, then one quest
+.\.venv\Scripts\python.exe -m skillvoyage.cli.live_journey
 
-# Quality gates:
+# Check each configured model for chat, tool calling and JSON output
+.\.venv\Scripts\python.exe -m skillvoyage.cli.spike check-llm
+
+# Score the speech coach on answers of known quality (see data/calibration.json)
+.\.venv\Scripts\python.exe -m skillvoyage.cli.calibrate
+```
+
+## Tests and checks
+
+```powershell
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check src tests
 .\.venv\Scripts\python.exe -m mypy
 ```
 
-## Try your API keys (Phase 0 spike)
-
-Copy `.env.example` to `.env` and add at least one key (Gemini recommended; Groq adds Whisper).
-
-```powershell
-$env:PYTHONPATH = "src"
-# Does each provider chat, call tools and return JSON? (compared side by side)
-.\.venv\Scripts\python.exe -m skillvoyage.cli.spike check-llm
-# Which provider hears your German/Russian/Chinese/Tamil/Sinhala best? Record a short .wav first.
-.\.venv\Scripts\python.exe -m skillvoyage.cli.spike stt sample_si.wav --lang si
-# Hear the tourist's voice (saved to cache/spike/)
-.\.venv\Scripts\python.exe -m skillvoyage.cli.spike tts "Guten Tag!" --lang de
-# The full agent scenes with the real model
-.\.venv\Scripts\python.exe -m skillvoyage.cli.demo --live
-```
-
-## Run the screens (no API key needed)
-
-```powershell
-$env:PYTHONPATH = "src"
-.\.venv\Scripts\python.exe -m streamlit run src/skillvoyage/web/app.py
-```
-
-The screens use an offline stub model, so every flow works without internet. Its replies are
-canned, so the words are not meaningful; it proves the wiring. Add keys to `.env` and tick
-"Use live model" in the sidebar to use a real model. The demo data resets when that setting changes.
-
-The Worker screen runs the interview, placement check, quest and exam, and shows the roadmap and
-badges. The Tourist screen searches verified workers and takes a review. Styling is not done yet.
+For the websites, run `npm run build` in `frontend/` and in `tourist-web/`. Each one type-checks
+and builds.
 
 ## Tune the agents
 
-Edit [agents.toml](agents.toml): per-agent `temperature`, `max_steps` and `extra_instructions`,
-no code changes. Typos in key names are rejected at start-up. Providers and models are chosen in
-`.env` (`LLM_PROVIDER_ORDER`, `*_MODEL`, `*_STT_MODEL`).
+Edit `agents.toml`: each agent's `temperature`, `max_steps` and `extra_instructions`. No code
+changes are needed. Typos in key names are rejected at start-up. Measure a change with
+`skillvoyage.cli.calibrate` before you trust it.
 
-Hosted APIs can be steered (prompts, temperature, model choice) but not retrained. To retrain,
-use open models from Hugging Face; see "Hugging Face" in the plan.
+Hosted models can be steered (prompts, temperature, model choice) but not retrained. Retraining
+would need an open model, for example from Hugging Face.
 
-## Not built yet
+## Status
 
-The Streamlit worker app and tourist site, real recordings and speech in the loop (the audio
-modules exist and are tested, but are not yet connected to sessions), the booking flow, and live
-API tuning. Booking is deliberately minimal: the agentic platform comes first. See the plan.
+**Working:** the agent loop, the session rules, roadmap and placement, quests with coaching,
+exams with badges (tested offline), ranking, the booking flow, the assistant with local knowledge,
+both websites, and a live Gemini run of interview, placement and quest.
+
+**Not finished:**
+- The coach is still too lenient on grammar errors in the calibration set.
+- The exam has not yet been run end to end with a live model.
+- Sinhala and Tamil output has not been checked by a native speaker.
+- Speech is not yet part of sessions. Workers type their answers.
+- Booking has no login, and requests are not translated for guides.
+- The local routes are unverified drafts until a local guide checks them.
+- The tourist site's name ("Trust Guide") should be checked as a trademark before launch.
