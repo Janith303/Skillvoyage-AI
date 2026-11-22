@@ -7,6 +7,7 @@ import { LANGUAGE_LABELS, type Language, type SearchResult } from "../types";
 
 const LANGUAGES = Object.keys(LANGUAGE_LABELS) as Language[];
 
+
 /** Verified guides for one language and town. Only guides who passed the exam appear. */
 export default function Search() {
   const [params, setParams] = useSearchParams();
