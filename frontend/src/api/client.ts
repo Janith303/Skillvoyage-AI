@@ -40,8 +40,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  startOnboarding: (prompt: string) => request<IntakeConversation>("/onboarding", {
-    method: "POST", body: JSON.stringify({ prompt }),
+  startOnboarding: (prompt: string, language?: "en" | "si") => request<IntakeConversation>("/onboarding", {
+    method: "POST", body: JSON.stringify({ prompt, language }),
   }),
 
   getOnboarding: (id: string) => request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}`),
@@ -52,9 +52,9 @@ export const api = {
     reply: string; recommended_item_id: number | null; journey: CareerJourney;
   }>(`/onboarding/${encodeURIComponent(id)}/coach`, { method: "POST", body: JSON.stringify({ message }) }),
 
-  answerOnboarding: (id: string, text: string, revision: number) =>
+  answerOnboarding: (id: string, text: string, revision: number, language?: "en" | "si") =>
     request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {
-      method: "POST", body: JSON.stringify({ text, revision }),
+      method: "POST", body: JSON.stringify({ text, revision, language }),
     }),
 
   listWorkers: () => request<Worker[]>("/workers"),

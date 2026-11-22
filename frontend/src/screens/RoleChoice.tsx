@@ -2,9 +2,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import Icon from "../components/Icon";
+import { useI18n } from "../i18n";
 
 /** One natural-language prompt starts profile discovery; no role or language picker. */
 export default function RoleChoice() {
+  const { t, lang } = useI18n();
   const [query, setQuery] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -18,10 +20,10 @@ export default function RoleChoice() {
     setQuery("");
     setError("");
     try {
-      const conversation = await api.startOnboarding(text);
+      const conversation = await api.startOnboarding(text, lang);
       navigate(`/worker?conversation=${conversation.id}`);
     } catch {
-      setError("We couldn't reach your learning coach. Please try again in a moment.");
+      setError(t("home.error"));
       setQuery(text);
       setSent(null);
     }
@@ -33,27 +35,27 @@ export default function RoleChoice() {
     <main className="landing" id="main-content">
       <div className="landing-content">
         <div className="hero-heading">
-          <p className="eyebrow">LEARN. CONNECT. GO FURTHER.</p>
+          <p className="eyebrow">{t("home.eyebrow")}</p>
           <h1 className="page-title">SkillVoyage<span>AI</span></h1>
-          <p className="hero-description">Every conversation opens a new world.</p>
+          <p className="hero-description">{t("home.description")}</p>
         </div>
 
         {sent !== null && (
           <div className="home-sent" aria-live="polite">
             <article className="chat-message user">
-              <div className="message-author">You</div>
+              <div className="message-author">{t("home.you")}</div>
               <p>{sent}</p>
             </article>
-            <p className="composer-hint" role="status">Getting your conversation ready…</p>
+            <p className="composer-hint" role="status">{t("home.busy")}</p>
           </div>
         )}
 
         <form className="search-panel glass-panel" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); void start(); }}>
-          <label className="sr-only" htmlFor="local-search">Tell us about your work and learning goal</label>
+          <label className="sr-only" htmlFor="local-search">{t("home.placeholder")}</label>
           <textarea
             id="local-search"
             className="hero-search-input"
-            placeholder="Tell me about your work and what you'd like to learn…"
+            placeholder={t("home.placeholder")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -67,14 +69,15 @@ export default function RoleChoice() {
             disabled={busy}
           />
           <div className="search-panel-actions">
-            <span className="composer-hint">Your story. Your starting point.</span>
-            <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy} aria-label="Start your learning plan">
+            <span className="composer-hint">{t("home.hint")}</span>
+            <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy} aria-label={t("home.send")}>
               <Icon name="compass" />
             </button>
           </div>
         </form>
+        <p className="composer-hint language-help">{t("home.inputHelp")}</p>
         {error && <p className="inline-error" role="alert">{error}</p>}
-        <p className="hero-note">We'll get to know your experience, find your starting level, and build a learning roadmap around you.</p>
+        <p className="hero-note">{t("home.note")}</p>
       </div>
     </main>
   );

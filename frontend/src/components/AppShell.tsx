@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useI18n } from "../i18n";
 import GradientWaves from "./GradientWaves";
 import Icon from "./Icon";
 
@@ -9,6 +10,7 @@ type Theme = "dark" | "light";
 /** Shared visual shell; only the wave rendering is reused from the reference. */
 export default function AppShell({ children }: { children: ReactNode }) {
   const isHome = useLocation().pathname === "/";
+  const { lang, setLang, t } = useI18n();
   const [theme, setTheme] = useState<Theme>(() =>
     document.documentElement.dataset.theme === "light" ? "light" : "dark",
   );
@@ -40,13 +42,22 @@ export default function AppShell({ children }: { children: ReactNode }) {
           swellOnClick={isHome}
         />
       </div>
-      <a className="skip-link" href="#main-content">Skip to content</a>
+      <a className="skip-link" href="#main-content">{t("shell.skip")}</a>
       <header className="app-header">
         <Link to="/" className="brand-mark" aria-label="SkillVoyageAI home">
           <Icon name="compass" />
           <span>SkillVoyage<span className="brand-ai">AI</span></span>
         </Link>
         <div className="header-actions">
+          <button
+            type="button"
+            className="icon-button lang-toggle"
+            onClick={() => setLang(lang === "en" ? "si" : "en")}
+            aria-label={t("lang.switchTo")}
+            title={t("lang.switchTo")}
+          >
+            {lang === "en" ? t("lang.button") : "EN"}
+          </button>
           <button
             type="button"
             className="icon-button theme-toggle"
@@ -64,8 +75,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </header>
       {children}
       <footer className="app-footer">
-        <span>Local skills. Global connections.</span>
-        <span>Made for Sri Lanka</span>
+        <span>{t("shell.footer1")}</span>
+        <span>{t("shell.footer2")}</span>
       </footer>
     </div>
   );

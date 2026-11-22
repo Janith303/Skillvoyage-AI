@@ -4,12 +4,14 @@ import { api, ApiError } from "../api/client";
 import type { IntakeConversation } from "../api/types";
 import ConversationMessages from "../components/ConversationMessages";
 import Icon from "../components/Icon";
+import { useI18n } from "../i18n";
 import CareerRoadmap from "./CareerRoadmap";
 
 const LANGUAGES = { de: "German", ru: "Russian", zh: "Chinese" };
 
 /** Experience-led interview, knowledge check, and the saved personal learning roadmap. */
 export default function WorkerHome() {
+  const { t, lang } = useI18n();
   const [params] = useSearchParams();
   const id = params.get("conversation");
   const [conversation, setConversation] = useState<IntakeConversation | null>(null);
@@ -35,7 +37,7 @@ export default function WorkerHome() {
     setBusy(true);
     setError("");
     try {
-      setConversation(await api.answerOnboarding(conversation.id, draft.trim(), conversation.revision));
+      setConversation(await api.answerOnboarding(conversation.id, draft.trim(), conversation.revision, lang));
       setDraft("");
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Your answer couldn't be sent. Please try again; your draft is still here.");
@@ -43,42 +45,47 @@ export default function WorkerHome() {
   }
 
   if (!id) return <main id="main-content" className="content-page"><h1>Start with your story</h1><p>Tell us about your work and learning goal to build your personal roadmap.</p><Link className="pill-link" to="/">Start a conversation</Link></main>;
-  if (!conversation) return <main id="main-content" className="content-page"><div className="glass-panel search-state" role="status"><p>{error || "Getting your conversation ready…"}</p>{error && <button onClick={() => setReload((value) => value + 1)}>Try again</button>}</div></main>;
+  if (!conversation) return <main id="main-content" className="content-page"><div className="glass-panel search-state" role="status"><p>{error || t("home.busy")}</p>{error && <button onClick={() => setReload((value) => value + 1)}>Try again</button>}</div></main>;
   if (conversation.stage === "ready") return <CareerRoadmap conversation={conversation} />;
 
   const { profile, stage } = conversation;
-  const labels = { discovery: "Getting to know you", placement: "Find your starting point", ready: "Your learning roadmap" };
+  const labels = {
+    discovery: t("interview.stageDiscovery"),
+    placement: t("interview.stagePlacement"),
+    ready: t("interview.stageReady"),
+  };
+  const targetLanguage = profile.language ? LANGUAGES[profile.language] : t("interview.targetLanguage");
 
   return (
     <main id="main-content" className="content-page interview-page">
       <div className="interview-heading">
-        <div><p className="eyebrow">A PLAN THAT STARTS WITH YOU</p><h1>{labels[stage]}</h1></div>
-        <Link className="pill-link" to="/">New conversation</Link>
+        <div><p className="eyebrow">{t("interview.eyebrow")}</p><h1>{labels[stage]}</h1></div>
+        <Link className="pill-link" to="/">{t("interview.newConversation")}</Link>
       </div>
-      {conversation.mode === "guided" && <p className="mode-note"><strong>Guided preview.</strong> This uses a short fixed interview. Language recommendations stay provisional until an AI or instructor checks your ability.</p>}
+      {conversation.mode === "guided" && <p className="mode-note"><strong>{t("interview.guidedTitle")}</strong> {t("interview.guidedBody")}</p>}
       <div className="interview-grid">
-        <section className="glass-panel interview-chat" aria-label="Your learning coach">
+        <section className="glass-panel interview-chat" aria-label={t("interview.coachLabel")}>
           <ConversationMessages messages={conversation.messages} />
           {error && <div className="inline-error" role="alert">{error}<button className="text-button" type="button" onClick={() => setReload((value) => value + 1)}>Reload conversation</button></div>}
           <form className="reply-composer" aria-busy={busy} onSubmit={(event) => { event.preventDefault(); void answer(); }}>
-            <label className="sr-only" htmlFor="interview-answer">Your answer</label>
-            <textarea id="interview-answer" placeholder={stage === "placement" ? `Reply in ${profile.language ? LANGUAGES[profile.language] : "your target language"}, or say you don't know…` : "Tell me a little more…"} value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={4000} disabled={busy} onKeyDown={(event) => {
+            <label className="sr-only" htmlFor="interview-answer">{t("interview.answerLabel")}</label>
+            <textarea id="interview-answer" placeholder={stage === "placement" ? t("interview.placementPlaceholder", { lang: targetLanguage }) : t("interview.tellMore")} value={draft} onChange={(event) => setDraft(event.target.value)} rows={3} maxLength={4000} disabled={busy} onKeyDown={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void answer(); }
             }} />
-            <div className="reply-actions"><span className="composer-hint" role="status">{busy ? "Your coach is thinking…" : "Enter to send · Shift + Enter for a new line"}</span><button className="primary-button" disabled={busy || !draft.trim()} type="submit">Send</button></div>
+            <div className="reply-actions"><span className="composer-hint" role="status">{busy ? t("interview.thinking") : t("interview.keyHint")}</span><button className="primary-button" disabled={busy || !draft.trim()} type="submit">{t("interview.send")}</button></div>
           </form>
         </section>
         <aside className="profile-column">
           <section className="glass-panel profile-card">
-            <h2><Icon name="compass" />Your professional profile</h2>
-            <p className="profile-disclaimer">Self-described · built from your answers</p>
+            <h2><Icon name="compass" />{t("profile.title")}</h2>
+            <p className="profile-disclaimer">{t("profile.disclaimer")}</p>
             <dl>
-              <dt>Work</dt><dd>{profile.job === "driver" ? "Tourism driver" : profile.job || "Let's discover your work"}</dd>
-              <dt>Learning goal</dt><dd>{profile.language ? `${LANGUAGES[profile.language]} for your customers` : "We'll find the right language"}</dd>
-              {profile.experience && <><dt>Experience</dt><dd>{profile.experience}</dd></>}
-              {profile.areas.length > 0 && <><dt>Service areas</dt><dd>{profile.areas.join(", ")}</dd></>}
-              {profile.local_knowledge && <><dt>Local knowledge</dt><dd>{profile.local_knowledge}</dd></>}
-              {profile.knowledge_note && <><dt>Your language experience</dt><dd>{profile.knowledge_note}</dd></>}
+              <dt>{t("profile.work")}</dt><dd>{profile.job === "driver" ? t("profile.driver") : profile.job || t("profile.workEmpty")}</dd>
+              <dt>{t("profile.goal")}</dt><dd>{profile.language ? t("profile.goalFor", { lang: LANGUAGES[profile.language] }) : t("profile.goalEmpty")}</dd>
+              {profile.experience && <><dt>{t("profile.experience")}</dt><dd>{profile.experience}</dd></>}
+              {profile.areas.length > 0 && <><dt>{t("profile.areas")}</dt><dd>{profile.areas.join(", ")}</dd></>}
+              {profile.local_knowledge && <><dt>{t("profile.local")}</dt><dd>{profile.local_knowledge}</dd></>}
+              {profile.knowledge_note && <><dt>{t("profile.langExperience")}</dt><dd>{profile.knowledge_note}</dd></>}
             </dl>
           </section>
 
