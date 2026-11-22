@@ -14,6 +14,7 @@ from skillvoyage.domain.intake import (
 )
 from skillvoyage.domain.models import NextStep, SpeakingLevel, SupportLanguage, TargetLanguage
 from skillvoyage.errors import ValidationError
+from skillvoyage.services.intake_copy import SINHALA, ReplyLanguage, writes_sinhala
 from skillvoyage.services.roadmap import RoadmapService
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.repositories import Repositories
@@ -50,6 +51,23 @@ def _answer(text: str) -> str:
     return text
 
 
+def _copy(conversation: IntakeConversation, key: str, english: str, **values: str | int) -> str:
+    """Coach wording in the worker's language; English stays exactly as written."""
+    if conversation.reply_language != "si":
+        return english
+    return SINHALA[key].format(**values)
+
+
+def _choose_reply_language(
+    conversation: IntakeConversation, text: str, language: ReplyLanguage | None
+) -> None:
+    """Sinhala when the worker writes Sinhala or Singlish, or the Sinhala switch is on."""
+    if language == "si" or writes_sinhala(text):
+        conversation.reply_language = "si"
+    elif language == "en":
+        conversation.reply_language = "en"
+
+
 class IntakeService:
     """Keep required interview steps and placement decisions outside model instructions."""
 
@@ -70,10 +88,11 @@ class IntakeService:
         self._clock = clock
         self.live = live
 
-    def start(self, prompt: str) -> dict[str, Any]:
+    def start(self, prompt: str, language: ReplyLanguage | None = None) -> dict[str, Any]:
         """Understand the opening prompt and ask only for information still missing."""
         conversation = IntakeConversation(id=uuid4().hex)
         conversation.messages.append(IntakeMessage("user", _answer(prompt)))
+        _choose_reply_language(conversation, prompt, language)
         conversation.profile = self._interpreter.extract(
             conversation.profile,
             conversation.messages,
@@ -99,7 +118,13 @@ class IntakeService:
         conversation.coach_messages = conversation.coach_messages[-40:]
         self._repository.save(conversation)
 
-    def reply(self, conversation_id: str, text: str, revision: int) -> dict[str, Any]:
+    def reply(
+        self,
+        conversation_id: str,
+        text: str,
+        revision: int,
+        language: ReplyLanguage | None = None,
+    ) -> dict[str, Any]:
         """Save successful turns only; reject duplicated or stale submissions."""
         conversation = self._repository.get(conversation_id)
         if conversation.revision != revision:
@@ -109,6 +134,7 @@ class IntakeService:
             msg = "Your starting roadmap is ready. Continue with your next quest."
             raise ValidationError(msg)
         conversation.messages.append(IntakeMessage("user", _answer(text)))
+        _choose_reply_language(conversation, text, language)
         if len(conversation.messages) > 64:
             msg = "Please start a fresh interview to continue."
             raise ValidationError(msg)
@@ -133,8 +159,13 @@ class IntakeService:
                 return
             self._placement_question(conversation)
             return
+        language_name = _LANGUAGES[profile.language] if profile.language else "the language"
         questions = [
-            ("job", bool(profile.job), "What kind of work do you do with tourists?"),
+            (
+                "job",
+                bool(profile.job),
+                "What kind of work do you do with tourists?",
+            ),
             (
                 "language",
                 bool(profile.language),
@@ -158,23 +189,31 @@ class IntakeService:
             (
                 "knowledge",
                 profile.knowledge is not None,
-                f"How much {_LANGUAGES[profile.language] if profile.language else 'the language'} "
-                "do you already know? It's fine to be completely new, know a few phrases, "
-                "or already have conversations.",
+                f"How much {language_name} do you already know? It's fine to be completely new, "
+                "know a few phrases, or already have conversations.",
             ),
         ]
-        for field, known, question in questions:
+        for field, known, english in questions:
             if not known:
                 conversation.awaiting = field
                 prefix = ""
                 if opening and profile.job and profile.language:
                     role = (
-                        "tuk-tuk / tourism driver" if profile.job.value == "driver" else profile.job
+                        "tuk-tuk / tourism driver"
+                        if profile.job.value == "driver"
+                        else profile.job.value
                     )
-                    prefix = (
+                    if conversation.reply_language == "si":
+                        role = SINHALA["role_driver"] if profile.job.value == "driver" else role
+                    prefix = _copy(
+                        conversation,
+                        "opening",
                         f"Let's build a {_LANGUAGES[profile.language]} learning plan for your work "
-                        f"as a {role}. I'll also capture your work experience.\n\n"
+                        f"as a {role}. I'll also capture your work experience.\n\n",
+                        language=_LANGUAGES[profile.language],
+                        role=role,
                     )
+                question = _copy(conversation, field, english, language=language_name)
                 conversation.messages.append(IntakeMessage("assistant", prefix + question))
                 return
         if profile.knowledge == "none":
@@ -183,8 +222,12 @@ class IntakeService:
                 PlacementAdvice(
                     SpeakingLevel.WELCOME,
                     0.0,
-                    "You said you are new to this language, so start with Level 1: Welcome. "
-                    "This is a starting recommendation, not a verified speaking qualification.",
+                    _copy(
+                        conversation,
+                        "welcome",
+                        "You said you are new to this language, so start with Level 1: Welcome. "
+                        "This is a starting recommendation, not a verified speaking qualification.",
+                    ),
                 ),
             )
         else:
@@ -199,8 +242,13 @@ class IntakeService:
             raise ValidationError(msg)
         index = len(conversation.placement_answers)
         prefix = (
-            f"Let's check what you can use in {_LANGUAGES[language]}. Answer as you would to a "
-            "customer. If you don't know, just say so; there is no penalty.\n\n"
+            _copy(
+                conversation,
+                "placement_intro",
+                f"Let's check what you can use in {_LANGUAGES[language]}. Answer as you would to a "
+                "customer. If you don't know, just say so; there is no penalty.\n\n",
+                language=_LANGUAGES[language],
+            )
             if index == 0
             else ""
         )
@@ -242,15 +290,22 @@ class IntakeService:
         conversation.placement = advice
         conversation.stage = "ready"
         conversation.awaiting = ""
-        conversation.messages.append(
-            IntakeMessage(
-                "assistant",
-                f"Your {_LANGUAGES[profile.language]} roadmap is ready. "
-                f"I suggest starting at Level {int(advice.level)}. {advice.evidence}\n\n"
-                "Your work experience and local knowledge are saved as self-described profile "
-                "details. Your first quest is below. A verified badge requires a passed exam.",
-            )
+        ready = _copy(
+            conversation,
+            "roadmap_ready",
+            f"Your {_LANGUAGES[profile.language]} roadmap is ready. "
+            f"I suggest starting at Level {int(advice.level)}. {advice.evidence}\n\n",
+            language=_LANGUAGES[profile.language],
+            level=int(advice.level),
+            evidence=advice.evidence,
         )
+        saved = _copy(
+            conversation,
+            "profile_saved",
+            "Your work experience and local knowledge are saved as self-described profile "
+            "details. Your first quest is below. A verified badge requires a passed exam.",
+        )
+        conversation.messages.append(IntakeMessage("assistant", ready + saved))
 
     def _view(self, conversation: IntakeConversation) -> dict[str, Any]:
         result = asdict(conversation)

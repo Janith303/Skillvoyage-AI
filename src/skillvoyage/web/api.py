@@ -39,6 +39,8 @@ class OpeningPrompt(BaseModel):
     """The home page's only required input."""
 
     prompt: str = Field(min_length=1, max_length=4000)
+    # The site language the worker chose; None leaves the choice to what they write.
+    language: Literal["en", "si"] | None = None
 
 
 class InterviewAnswer(BaseModel):
@@ -46,6 +48,7 @@ class InterviewAnswer(BaseModel):
 
     text: str = Field(min_length=1, max_length=4000)
     revision: int = Field(ge=0)
+    language: Literal["en", "si"] | None = None
 
 
 class SessionStart(BaseModel):
@@ -184,7 +187,7 @@ def create_api(
     def start(body: OpeningPrompt) -> dict[str, Any]:
         """Extract the opening intent and start worker discovery."""
         with lock:
-            return service.start(body.prompt)
+            return service.start(body.prompt, body.language)
 
     @app.get("/onboarding/{conversation_id}")
     def resume(conversation_id: str) -> dict[str, Any]:
@@ -196,7 +199,7 @@ def create_api(
     def answer(conversation_id: str, body: InterviewAnswer) -> dict[str, Any]:
         """Continue discovery or the provisional knowledge check."""
         with lock:
-            return service.reply(conversation_id, body.text, body.revision)
+            return service.reply(conversation_id, body.text, body.revision, body.language)
 
     def ready_worker(conversation_id: str) -> tuple[dict[str, Any], int, TargetLanguage]:
         state = service.get(conversation_id)
