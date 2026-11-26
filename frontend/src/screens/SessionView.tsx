@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Turn, TurnOutcome } from "../api/types";
 import ConversationMessages from "../components/ConversationMessages";
 import Icon from "../components/Icon";
+import { startWavRecording, type WavRecorder } from "../audio/wavRecorder";
 
 /** Continue the generated roadmap with the existing speaking partner and speech coach. */
 export default function SessionView() {
@@ -27,9 +28,8 @@ export default function SessionView() {
   const [voiceOutputEnabled, setVoiceOutputEnabled] = useState(false);
   const [recording, setRecording] = useState(false);
   const timeoutSent = useRef<string | null>(null);
-  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recorderRef = useRef<WavRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
     let current = true;
@@ -52,10 +52,7 @@ export default function SessionView() {
 
   useEffect(() => () => {
     const recorder = recorderRef.current;
-    if (recorder && recorder.state !== "inactive") {
-      recorder.onstop = null;
-      recorder.stop();
-    }
+    if (recorder) void recorder.cancel();
     streamRef.current?.getTracks().forEach((track) => track.stop());
   }, [sessionId]);
 
@@ -81,71 +78,51 @@ export default function SessionView() {
     } finally { setBusy(false); }
   }
 
-  async function sendVoiceAnswer(audio: Blob) {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const response = await api.sendVoiceAnswer(Number(sessionId), audio);
-      await refreshAfterAnswer(response.outcome);
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "We couldn't transcribe your recording. Please try again.");
-    } finally { setBusy(false); }
-  }
-
   async function toggleRecording() {
     if (recording) {
-      recorderRef.current?.stop();
+      const recorder = recorderRef.current;
+      if (!recorder) return;
+      recorderRef.current = null;
+      setRecording(false);
+      setBusy(true);
+      setError("");
+      try {
+        const audio = await recorder.stop();
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        if (audio.size <= 44) {
+          setError("No audio was recorded. Please try again.");
+          return;
+        }
+        const response = await api.sendVoiceAnswer(Number(sessionId), audio);
+        await refreshAfterAnswer(response.outcome);
+      } catch (reason) {
+        setError(reason instanceof ApiError ? reason.message : "We couldn't transcribe your recording. Please try again.");
+      } finally {
+        setBusy(false);
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+      }
       return;
     }
     if (busy || sessionKind !== "quest") return;
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+    if (!navigator.mediaDevices?.getUserMedia || typeof AudioContext === "undefined") {
       setError("This browser cannot record audio. Please type your answer instead.");
       return;
     }
     setError("");
+    let audioContext: AudioContext | null = null;
     try {
+      audioContext = new AudioContext();
+      await audioContext.resume();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
-      const supportedTypes = [
-        "audio/webm;codecs=opus",
-        "audio/webm",
-        "audio/ogg;codecs=opus",
-        "audio/ogg",
-        "audio/mp4",
-      ];
-      const mimeType = supportedTypes.find((type) => MediaRecorder.isTypeSupported(type));
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onerror = () => {
-        setError("Recording failed. Please try again or type your answer.");
-        recorder.onstop = null;
-        stream.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-        recorderRef.current = null;
-        setRecording(false);
-      };
-      recorder.onstop = () => {
-        const audio = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        stream.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-        recorderRef.current = null;
-        setRecording(false);
-        if (audio.size === 0) {
-          setError("No audio was recorded. Please try again.");
-          return;
-        }
-        void sendVoiceAnswer(audio);
-      };
+      const recorder = startWavRecording(stream, audioContext);
+      audioContext = null;
       recorderRef.current = recorder;
-      recorder.start();
       setRecording(true);
     } catch {
+      if (audioContext && audioContext.state !== "closed") void audioContext.close();
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
       recorderRef.current = null;
@@ -173,7 +150,7 @@ export default function SessionView() {
   const result = outcome?.result ?? savedResult;
   const lastTurn = turns[turns.length - 1];
   const playableTurn = voiceOutputEnabled && lastTurn?.speaker === "agent" ? lastTurn : null;
-  const browserCanRecord = typeof MediaRecorder !== "undefined"
+  const browserCanRecord = typeof AudioContext !== "undefined"
     && Boolean(navigator.mediaDevices?.getUserMedia);
 
   return <main id="main-content" className="content-page lesson-page">

@@ -100,7 +100,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
     )
     session = ctx.sessions.start_quest(1, TargetLanguage.GERMAN)
     agent_turn = ctx.sessions.add_agent_turn(session.id, "Guten Tag!")
-    transcribed: list[tuple[bytes, str | None]] = []
+    transcribed: list[tuple[bytes, str | None, str]] = []
     spoken: list[tuple[str, str]] = []
     replies: list[tuple[int, str, float | None]] = []
 
@@ -108,7 +108,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         name = "test-stt"
 
         def transcribe(self, clip, language=None):
-            transcribed.append((clip.data, language))
+            transcribed.append((clip.data, language, clip.format))
             return Transcript("Guten Tag", self.name)
 
     class FakeTTS:
@@ -134,8 +134,16 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         )
         assert response.status_code == 200
         assert response.json()["transcript"] == "Guten Tag"
-        assert transcribed == [(b"recording", "de")]
+        assert transcribed == [(b"recording", "de", "webm")]
         assert replies == [(session.id, "Guten Tag", None)]
+
+        wav_response = test_client.post(
+            f"/sessions/{session.id}/voice-answers",
+            content=b"wav-recording",
+            headers={"content-type": "audio/wav"},
+        )
+        assert wav_response.status_code == 200
+        assert transcribed[-1] == (b"wav-recording", "de", "wav")
 
         audio = test_client.get(
             f"/sessions/{session.id}/turns/{agent_turn.index}/audio"
