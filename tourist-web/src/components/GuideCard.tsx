@@ -11,7 +11,7 @@ export default function GuideCard({ guide, language }: { guide: SearchResult; la
         <span className="avatar" aria-hidden="true">{initials}</span>
         <div>
           <h3 className="guide-name">{guide.name}</h3>
-          <p className="muted capitalize">{guide.job} · {guide.town}</p>
+          <p className="muted capitalize">{guide.job_description || guide.job} · {guide.town}</p>
         </div>
       </div>
       <VerifiedBadge language={language} level={guide.verified_level} />

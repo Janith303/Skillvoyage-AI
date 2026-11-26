@@ -88,6 +88,11 @@ def session_view(ctx: AppContext, session_id: int) -> dict[str, Any]:
         "worker": {
             "name": worker.name,
             "job": worker.job.value,
+            "job_description": (
+                wrap_untrusted("worker_job_description", worker.job_description)
+                if worker.job_description is not None
+                else None
+            ),
             "town": worker.town,
             "support_language": worker.support_language.value,
             "strengths": list(worker.strengths),

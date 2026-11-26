@@ -80,7 +80,7 @@ export default function WorkerHome() {
             <h2><Icon name="compass" />{t("profile.title")}</h2>
             <p className="profile-disclaimer">{t("profile.disclaimer")}</p>
             <dl>
-              <dt>{t("profile.work")}</dt><dd>{profile.job === "driver" ? t("profile.driver") : profile.job || t("profile.workEmpty")}</dd>
+              <dt>{t("profile.work")}</dt><dd>{profile.custom_job || (profile.job === "driver" ? t("profile.driver") : profile.job === "other" ? t("profile.workOther") : profile.job || t("profile.workEmpty"))}</dd>
               <dt>{t("profile.goal")}</dt><dd>{profile.language ? t("profile.goalFor", { lang: LANGUAGES[profile.language] }) : t("profile.goalEmpty")}</dd>
               {profile.experience && <><dt>{t("profile.experience")}</dt><dd>{profile.experience}</dd></>}
               {profile.areas.length > 0 && <><dt>{t("profile.areas")}</dt><dd>{profile.areas.join(", ")}</dd></>}

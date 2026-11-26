@@ -11,7 +11,8 @@ export type Speaker = "agent" | "worker";
 export interface Worker {
   id: number;
   name: string;
-  job: "driver" | "vendor" | "host" | "restaurant" | "guide";
+  job: "driver" | "vendor" | "host" | "restaurant" | "guide" | "other";
+  job_description?: string | null;
   town: string;
 }
 
@@ -77,6 +78,7 @@ export interface SearchResult {
   worker_id: number;
   name: string;
   job: Worker["job"];
+  job_description?: string | null;
   town: string;
   verified_level: number;
   score: number;
@@ -95,6 +97,7 @@ export interface IntakeConversation {
   profile: {
     goal: string;
     job: Worker["job"] | null;
+    custom_job: string;
     language: Language | null;
     experience: string;
     areas: string[];

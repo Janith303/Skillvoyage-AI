@@ -6,7 +6,7 @@ import ConversationMessages from "../components/ConversationMessages";
 import Icon from "../components/Icon";
 
 const LANGUAGES = { de: "German", ru: "Russian", zh: "Chinese" };
-const JOBS = { driver: "Tourism driver", host: "Homestay host", guide: "Local guide", vendor: "Vendor", restaurant: "Restaurant professional" };
+const JOBS = { driver: "Tourism driver", host: "Homestay host", guide: "Local guide", vendor: "Vendor", restaurant: "Restaurant professional", other: "Tourism professional" };
 
 /** A learner can choose unlocked missions, take assessments, and work with their coach. */
 export default function CareerRoadmap({ conversation }: { conversation: IntakeConversation }) {
@@ -84,7 +84,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
       <div className="career-topline"><span><Icon name="compass" />YOUR CAREER JOURNEY</span><Link to="/" className="pill-link">New learning goal</Link></div>
       <section className="career-hero">
         <div>
-          <p className="eyebrow">{profile.job ? JOBS[profile.job] : "Tourism professional"}{profile.areas.length ? ` · ${profile.areas.join(", ")}` : ""}</p>
+          <p className="eyebrow">{profile.custom_job || (profile.job ? JOBS[profile.job] : "Tourism professional")}{profile.areas.length ? ` · ${profile.areas.join(", ")}` : ""}</p>
           <h1>A little practice.<br /><span>A world of opportunity.</span></h1>
           <p>Your path to confident {language} conversations, built around your work and experience.</p>
         </div>
