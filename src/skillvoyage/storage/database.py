@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS workers (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     job TEXT NOT NULL,
+    job_description TEXT,
     town TEXT NOT NULL,
     support_language TEXT NOT NULL,
     strengths TEXT NOT NULL DEFAULT '[]',
@@ -145,6 +146,12 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        worker_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(workers)").fetchall()
+        }
+        if "job_description" not in worker_columns:
+            self._conn.execute("ALTER TABLE workers ADD COLUMN job_description TEXT")
+            self._conn.commit()
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
         """Run one write statement and commit it."""

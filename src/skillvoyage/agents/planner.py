@@ -15,6 +15,7 @@ from skillvoyage.agents.tools import (
     object_schema,
 )
 from skillvoyage.domain.models import NextStep, TargetLanguage
+from skillvoyage.safety import wrap_untrusted
 from skillvoyage.services.season import season_priority
 
 NAME = "coach_planner"
@@ -60,8 +61,13 @@ def build(ctx: AppContext) -> Agent:
             for lang in TargetLanguage
             if (summary := ctx.roadmap.summary(worker_id, lang))
         }
+        worker_data = asdict(worker)
+        if worker.job_description is not None:
+            worker_data["job_description"] = wrap_untrusted(
+                "worker_job_description", worker.job_description
+            )
         return {
-            "worker": asdict(worker),
+            "worker": worker_data,
             "progress": [asdict(p) for p in ctx.repos.progress.list_for_worker(worker_id)],
             "active_badges": [
                 {"language": b.language, "level": b.level, "expires_on": b.expires_on}

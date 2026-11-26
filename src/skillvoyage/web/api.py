@@ -285,7 +285,8 @@ def create_api(
                 {
                     "worker_id": item.worker.id,
                     "name": item.worker.name,
-                    "job": item.worker.job,
+                    "job": item.worker.job.value,
+                    "job_description": item.worker.job_description,
                     "town": item.worker.town,
                     "verified_level": item.verified_level,
                     "score": item.score,
@@ -302,7 +303,13 @@ def create_api(
         """Workers for the demo picker and the tourist directory."""
         with lock:
             return [
-                {"id": w.id, "name": w.name, "job": w.job.value, "town": w.town}
+                {
+                    "id": w.id,
+                    "name": w.name,
+                    "job": w.job.value,
+                    "job_description": w.job_description,
+                    "town": w.town,
+                }
                 for w in context.repos.workers.list_all()
             ]
 
@@ -318,6 +325,7 @@ def create_api(
                     "id": worker.id,
                     "name": worker.name,
                     "job": worker.job.value,
+                    "job_description": worker.job_description,
                     "town": worker.town,
                 },
                 "roadmap": context.roadmap.summary(worker_id, language),
@@ -338,7 +346,7 @@ def create_api(
             "id": booking.id,
             "worker_id": booking.worker_id,
             "worker_name": guide.name,
-            "worker_job": guide.job.value,
+            "worker_job": guide.job_description or guide.job.value,
             "worker_town": guide.town,
             "tourist_name": booking.tourist_name,
             "language": booking.language.value,

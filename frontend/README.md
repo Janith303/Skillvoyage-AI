@@ -24,7 +24,7 @@ Start the conversational API in a second terminal from the repository root:
 
 By default, Vite proxies `/api` to `http://127.0.0.1:8000`; `VITE_API_URL` can override this. Configure the same proxy when serving a production build. The API uses the SQLite database selected by `SKILLVOYAGE_DB`, so conversations survive refreshes and server restarts.
 
-With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English phrases, asks a fixed interview, and only recommends provisional beginner practice. It cannot validate proficiency or pronunciation. No placement creates a badge.
+With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English role descriptions (driver, market seller, homestay host, restaurant worker, and tour guide), clarifies an unrecognized role, and lets workers choose Other to enter and save their occupation. Other roles use general tourism quests. Guided mode only recommends provisional beginner practice; it cannot validate proficiency or pronunciation. No placement creates a badge.
 
 ## What is in the scaffold
 
@@ -39,7 +39,7 @@ With a provider key in `.env`, the Skill Profiler uses the configured model for 
 
 ## Who uses it
 
-- **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker or guide. Learns a language, proves it with an exam and gets a badge.
+- **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker, guide, or another tourism professional. Learns a language, proves it with an exam and gets a badge.
 - **Tourist:** a German, Russian or Chinese visitor. Finds a verified local who speaks their language, and leaves a review.
 
 Workers and tourists have no login yet. The demo picks a worker from a list.
@@ -49,7 +49,7 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 ## Entry: `/`
 
 1. The home page has one free-text prompt, with no language picker, suggestions, or worker/tourist shortcuts. Enter submits; Shift+Enter adds a line.
-2. “I'm a tuk-tuk driver and want to impress German customers” starts a worker interview. Job and target language are inferred on the server; missing information is asked rather than silently defaulted.
+2. “I'm a tuk-tuk driver and want to impress German customers” starts a worker interview. Job and target language are inferred on the server; missing information is asked rather than silently defaulted. Workers whose role is not listed can choose Other and enter their occupation, which is saved separately from the learning category.
 3. `/worker?conversation=…` collects work duration, service areas, and local expertise, showing a self-described professional profile alongside the conversation. Refresh resumes the saved interview. Failed model calls preserve the last saved question and revision.
 4. A complete beginner gets a Level 1 recommendation. Someone claiming prior knowledge answers three target-language questions before the profiler recommends a starting level. Text placement is provisional, not a verified speaking qualification.
 5. The existing catalogue and roadmap service build a job-specific roadmap. “Start your next quest” opens the existing speaking partner and speech coach; completed quests update the saved roadmap.

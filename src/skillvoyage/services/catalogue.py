@@ -44,6 +44,8 @@ class QuestCatalogue:
 
     def for_job(self, job: JobType, level: SpeakingLevel) -> list[Quest]:
         """Return the quests at a level that suit a job, in catalogue order."""
+        if job is JobType.OTHER:
+            return [q for q in self._quests.values() if q.level == level and not q.jobs]
         return [
             q for q in self._quests.values() if q.level == level and (not q.jobs or job in q.jobs)
         ]

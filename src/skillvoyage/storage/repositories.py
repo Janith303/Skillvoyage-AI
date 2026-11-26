@@ -48,6 +48,7 @@ class WorkerRepository:
             support_language=SupportLanguage(row["support_language"]),
             strengths=tuple(json.loads(row["strengths"])),
             strengths_confirmed=bool(row["strengths_confirmed"]),
+            job_description=row["job_description"],
         )
 
     def add(
@@ -57,12 +58,20 @@ class WorkerRepository:
         town: str,
         support_language: SupportLanguage,
         strengths: Sequence[str] = (),
+        job_description: str | None = None,
     ) -> Worker:
         """Create a worker and return it."""
         cursor = self._db.execute(
-            "INSERT INTO workers (name, job, town, support_language, strengths) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (name, job.value, town, support_language.value, json.dumps(list(strengths))),
+            "INSERT INTO workers (name, job, job_description, town, support_language, strengths) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                name,
+                job.value,
+                job_description,
+                town,
+                support_language.value,
+                json.dumps(list(strengths)),
+            ),
         )
         return self.get(int(cursor.lastrowid or 0))
 

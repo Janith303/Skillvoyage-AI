@@ -29,6 +29,7 @@ class JobType(StrEnum):
     HOST = "host"
     RESTAURANT = "restaurant"
     GUIDE = "guide"
+    OTHER = "other"
 
 
 class SpeakingLevel(IntEnum):
@@ -51,6 +52,7 @@ class Worker:
     strengths: tuple[str, ...] = ()
     strengths_confirmed: bool = False
     """Strengths stay 'self-described' until tourist reviews confirm them."""
+    job_description: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
