@@ -7,7 +7,11 @@ from fastapi.testclient import TestClient
 
 from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter
+from skillvoyage.audio import AudioClip, Transcript
+from skillvoyage.domain.learning import SessionStatus
+from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
 from skillvoyage.llm.stub import StubLLM
+from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
 from skillvoyage.services.intake import IntakeService
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
@@ -77,3 +81,67 @@ def test_exam_is_refused_before_the_roadmap_is_done(client):
     )
     assert response.status_code == 400
     assert isinstance(response.json()["detail"], str)
+
+
+def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch):
+    db = Database(check_same_thread=False)
+    ctx = AppContext.create(StubLLM(), db, clock=lambda: TODAY)
+    seed_demo_data(ctx.repos, TODAY)
+    intake = IntakeService(
+        IntakeRepository(db),
+        ctx.repos,
+        ctx.roadmap,
+        GuidedProfileInterpreter(),
+        ctx.clock,
+        live=False,
+    )
+    ctx.roadmap.build(
+        1, TargetLanguage.GERMAN, SpeakingLevel.WELCOME, "Voice test", "test"
+    )
+    session = ctx.sessions.start_quest(1, TargetLanguage.GERMAN)
+    agent_turn = ctx.sessions.add_agent_turn(session.id, "Guten Tag!")
+    transcribed: list[tuple[bytes, str | None]] = []
+    spoken: list[tuple[str, str]] = []
+    replies: list[tuple[int, str, float | None]] = []
+
+    class FakeSTT:
+        name = "test-stt"
+
+        def transcribe(self, clip, language=None):
+            transcribed.append((clip.data, language))
+            return Transcript("Guten Tag", self.name)
+
+    class FakeTTS:
+        def synthesize(self, text, language):
+            spoken.append((text, language))
+            return AudioClip(b"test-mp3", "mp3")
+
+    def fake_reply(_platform, session_id, text, elapsed_seconds=None):
+        replies.append((session_id, text, elapsed_seconds))
+        return TurnOutcome(session_id, SessionStatus.ACTIVE, "Willkommen!")
+
+    monkeypatch.setattr(LearningPlatform, "reply", fake_reply)
+    app = create_api(ctx, intake, stt=FakeSTT(), tts=FakeTTS())
+    with TestClient(app) as test_client:
+        details = test_client.get(f"/sessions/{session.id}").json()
+        assert details["voice_input_enabled"]
+        assert details["voice_output_enabled"]
+
+        response = test_client.post(
+            f"/sessions/{session.id}/voice-answers",
+            content=b"recording",
+            headers={"content-type": "audio/webm;codecs=opus"},
+        )
+        assert response.status_code == 200
+        assert response.json()["transcript"] == "Guten Tag"
+        assert transcribed == [(b"recording", "de")]
+        assert replies == [(session.id, "Guten Tag", None)]
+
+        audio = test_client.get(
+            f"/sessions/{session.id}/turns/{agent_turn.index}/audio"
+        )
+        assert audio.status_code == 200
+        assert audio.headers["content-type"] == "audio/mpeg"
+        assert audio.content == b"test-mp3"
+        assert spoken == [("Guten Tag!", "de")]
+    db.close()

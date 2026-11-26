@@ -50,6 +50,11 @@ export interface TurnOutcome {
   plan_summary: string | null;
 }
 
+export interface VoiceAnswerOutcome {
+  transcript: string;
+  outcome: TurnOutcome;
+}
+
 export interface RoadmapItem {
   item_id: number;
   quest_id: string;
