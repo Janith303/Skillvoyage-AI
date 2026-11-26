@@ -26,6 +26,8 @@ By default, Vite proxies `/api` to `http://127.0.0.1:8000`; `VITE_API_URL` can o
 
 With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English role descriptions (driver, market seller, homestay host, restaurant worker, and tour guide), clarifies an unrecognized role, and lets workers choose Other to enter and save their occupation. Other roles use general tourism quests. Guided mode only recommends provisional beginner practice; it cannot validate proficiency or pronunciation. No placement creates a badge.
 
+Learning quests can play the AI customer's lines with gTTS and accept microphone answers through the configured Gemini or Groq speech-to-text provider. Voice input is enabled only when a compatible provider is configured; recordings are transcribed and the transcript is assessed. Timed exams remain typed so transcription latency cannot affect the answer limit. Speech playback needs network access the first time a line is generated; generated audio is cached.
+
 ## What is in the scaffold
 
 | Path | Purpose |
@@ -63,7 +65,7 @@ After discovery, the worker sees a full career-learning dashboard: level navigat
 
 - `GET /onboarding/{id}/journey` returns unlocked levels, individual quests, exam eligibility/reasons, scores, badges, weak areas, and the saved next step.
 - `POST /sessions` accepts `kind: quest` and an optional `roadmap_item_id`, or `kind: exam` and `level`. Existing unfinished activities resume rather than creating duplicates. Higher levels require the preceding level assessments; quest ownership and readiness are checked on the server.
-- Assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. These are text assessments; speech recording/verification remains future work.
+- Typed assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. Voice input is available only in practice quests; the Speech Coach assesses the recognized transcript, not the original audio.
 - In guided mode, assessments are practice only: they can unlock the preview path, but never issue badges or update verified language levels. With a configured model, the existing examiner, rubric, pass mark, badge expiry, and retake rules apply.
 - `POST /onboarding/{id}/coach` accepts `message`. The scoped agent reads the current job/language/level and weak areas, recommends an available quest, and can add explicitly requested suitable repeat practice. Its tools cannot grant badges or insert locked advanced quests. Coaching history is saved.
 
@@ -103,6 +105,7 @@ Choosing an action starts a session and moves to Step 2 with that session open.
 ### Step 4: Quest (`/worker/session/:id`, kind `quest`)
 
 - The agent speaks first, as a tourist in a situation that fits the worker's job.
+- The worker can type an answer or record one in a practice quest. The server transcribes recordings into the conversation; the worker can play the customer's latest line aloud.
 - After each answer, show the coach's feedback before the next line:
   - three scores (understandable, correct, polite), each out of 100%
   - a short feedback sentence in the worker's language
@@ -114,6 +117,7 @@ Choosing an action starts a session and moves to Step 2 with that session open.
 ### Step 5: Exam (`/worker/session/:id`, kind `exam`)
 
 - The worker is taking a test. There is **no feedback during the exam**, and the tourist does not correct mistakes.
+- Exam answers remain typed; microphone answers are limited to untimed practice quests.
 - Each answer has a time limit of 45 seconds. Show a countdown as a guide. The server decides timeouts. If an answer is too slow, show "(answer discarded: too slow)" in the transcript.
 - The exam ends when the agent ends it. The result screen then shows:
   - the total score out of 100 and the pass mark of 75
@@ -211,13 +215,13 @@ The endpoints the backend should provide. They are a proposal for the next build
 
 **Errors:** a rule the user broke returns a 4xx status with `{ "detail": "message" }`. The frontend shows the `detail` text. A failure inside the server returns a 5xx status.
 
-The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` already does all the work. Each endpoint is a thin wrapper around one of its methods, so the agent code does not change.
+The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` handles session turns. Voice-answer requests are transcribed by the audio service and then sent through the same platform method; speech playback synthesizes the saved agent line.
 
 ---
 
 ## Open questions for the team
 
 1. **Login:** none for now, or a simple pick-a-profile screen for the demo?
-2. **Voice:** the browser records the worker's voice and sends it to the server. Do we use the browser's built-in recording, or a library?
+2. **Voice:** practice quests use browser recording and configured Gemini/Groq speech-to-text. Timed exams remain typed so transcription time cannot affect their deadline.
 3. **Language of the app itself:** English only for now, or also Sinhala and Tamil for the screens?
 4. **Demo data:** do judges see the seeded workers, or should they be able to create a new worker?

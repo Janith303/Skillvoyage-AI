@@ -171,6 +171,12 @@ select option { background: var(--background); color: var(--foreground); }
 .lesson-feedback p { margin-block: 6px 12px; }
 .lesson-feedback h2 { margin: 0 0 10px; font-size: 1.2rem; }
 .interview-chat > .inline-error { margin: 12px 20px; }
+.voice-playback, .voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.voice-playback { padding: 14px 22px; border-top: 1px solid var(--line); }
+.voice-playback span, .voice-controls span, .voice-note { color: var(--muted); font-size: .8125rem; }
+.voice-playback audio { width: min(100%, 520px); }
+.voice-controls { margin-top: 14px; }
+.voice-note { margin: 14px 0 0; }
 
 @media (max-width: 850px) {
   .interview-grid { grid-template-columns: 1fr; }

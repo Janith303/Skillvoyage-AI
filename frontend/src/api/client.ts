@@ -6,6 +6,7 @@ import type {
   SessionKind,
   TurnOutcome,
   Turn,
+  VoiceAnswerOutcome,
   Worker,
   WorkerState,
 } from "./types";
@@ -71,9 +72,19 @@ export const api = {
   }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
 
   getSession: (sessionId: number) =>
-    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live" }>(
+    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live"; voice_input_enabled: boolean; voice_output_enabled: boolean }>(
       `/sessions/${sessionId}`,
     ),
+
+  sendVoiceAnswer: (sessionId: number, audio: Blob) =>
+    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers`, {
+      method: "POST",
+      headers: { "Content-Type": audio.type.split(";")[0] || "audio/webm" },
+      body: audio,
+    }),
+
+  sessionSpeechUrl: (sessionId: number, turnIndex: number) =>
+    `${BASE_URL}/sessions/${sessionId}/turns/${turnIndex}/audio`,
 
   sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {
