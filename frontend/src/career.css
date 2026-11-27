@@ -277,7 +277,7 @@
 .career-hero-features > div:nth-child(2) svg { color: #e9d642; }
 .career-hero-features > div:nth-child(3) svg { color: #4ee4a7; }
 
-.career-profile-menu { position: absolute; z-index: 6; top: 13px; right: 21px; }
+.career-profile-menu { position: fixed; z-index: 9; top: 13px; right: 16px; }
 .career-profile-menu summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .career-profile-menu summary::-webkit-details-marker { display: none; }
 .career-profile-avatar { position: relative; display: grid; width: 30px; height: 30px; place-items: center; overflow: hidden; border: 1px solid rgb(225 242 252 / 24%); border-radius: 50%; background: rgb(9 42 68 / 84%); color: transparent; font-size: 0; }
@@ -557,7 +557,8 @@
   .career-hero-features { gap: 8px; margin-top: 14px; }
   .career-hero-features > div { gap: 5px; font-size: 0.72rem; }
   .career-hero-features svg { width: 20px; height: 20px; }
-  .career-profile-menu { top: 9px; right: 14px; }
+  .career-profile-menu { top: 9px; right: 100px; }
+  .career-profile-popover { right: -88px; }
   .career-main-column { grid-column: 1; grid-row: 3; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 16px 17px 25px; }
   .roadmap-section, .quest-section, .assessment-card, .completion-card { grid-column: 1; }
   .roadmap-section > .career-section-heading { display: flex; align-items: center; }
@@ -587,7 +588,7 @@
   .career-hero-description { max-width: 330px; font-size: 0.79rem; }
   .career-hero-features { grid-template-columns: 1fr 1fr; max-width: 310px; }
   .career-hero-features > div { font-size: 0.69rem; }
-  .career-profile-menu { top: 10px; right: 12px; }
+  .career-profile-menu { top: 10px; right: 104px; }
   .career-section-heading { align-items: flex-start; }
   .career-current-level { padding: 5px 7px; font-size: 0.68rem; }
   .career-quest-heading { flex-direction: row; align-items: center; }
