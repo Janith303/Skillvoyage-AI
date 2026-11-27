@@ -57,6 +57,8 @@ const DASHBOARD_COPY = {
     workspace: "WORKER LEARNING",
     dashboard: "Learning dashboard",
     workerHome: "Worker Home",
+    collapseMenu: "Collapse menu",
+    expandMenu: "Expand menu",
     learningRoadmap: "Learning roadmap",
     speakingPractice: "Speaking practice",
     achievements: "Achievements",
@@ -93,6 +95,8 @@ const DASHBOARD_COPY = {
     workspace: "සේවක ඉගෙනුම",
     dashboard: "ඉගෙනුම් පුවරුව",
     workerHome: "සේවක මුල් පිටුව",
+    collapseMenu: "මෙනුව හකුළන්න",
+    expandMenu: "මෙනුව විහිදුවන්න",
     learningRoadmap: "ඉගෙනුම් මාර්ගය",
     speakingPractice: "කථන පුහුණුව",
     achievements: "ජයග්‍රහණ",
@@ -141,6 +145,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
   const [coachError, setCoachError] = useState("");
   const [messages, setMessages] = useState(conversation.coach_messages ?? []);
   const [recommended, setRecommended] = useState<number | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const coachInput = useRef<HTMLTextAreaElement>(null);
   const navigate = useNavigate();
 
@@ -258,37 +263,52 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
   }
 
   return (
-    <main id="main-content" className="career-page career-dashboard">
+    <main id="main-content" className={`career-page career-dashboard${sidebarCollapsed ? " is-sidebar-collapsed" : ""}`}>
       <div className="career-layout">
         <aside className="career-sidebar">
-          <Link to={homeUrl} className="career-brand" aria-label={`${copy.workerHome} · SkillVoyage AI`}>
-            <span className="career-brand-mark"><Icon name="compass" /></span>
-            <span>SkillVoyage<span className="career-brand-ai">AI</span><small>{copy.workspace}</small></span>
-          </Link>
+          <div className="career-sidebar-header">
+            <Link to={homeUrl} className="career-brand" aria-label={`${copy.workerHome} · SkillVoyage AI`}>
+              <span className="career-brand-mark"><Icon name="compass" /></span>
+              <span>SkillVoyage<span className="career-brand-ai">AI</span><small>{copy.workspace}</small></span>
+            </Link>
+            <button
+              className="career-sidebar-toggle"
+              type="button"
+              aria-label={sidebarCollapsed ? copy.expandMenu : copy.collapseMenu}
+              aria-expanded={!sidebarCollapsed}
+              aria-controls="career-navigation"
+              title={sidebarCollapsed ? copy.expandMenu : copy.collapseMenu}
+              onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </button>
+          </div>
 
-          <nav className="career-nav" aria-label={copy.workspace}>
-            <Link to={homeUrl} className="career-nav-item is-active" aria-current="page">
+          <nav id="career-navigation" className="career-nav" aria-label={copy.workspace}>
+            <Link to={homeUrl} className="career-nav-item is-active" aria-current="page" aria-label={copy.workerHome} title={copy.workerHome}>
               <Icon name="compass" /><span>{copy.workerHome}</span>
             </Link>
-            <a href="#learning-roadmap" className="career-nav-item">
+            <a href="#learning-roadmap" className="career-nav-item" aria-label={copy.learningRoadmap} title={copy.learningRoadmap}>
               <Icon name="book" /><span>{copy.learningRoadmap}</span>
             </a>
-            <a href="#quests" className="career-nav-item">
+            <a href="#quests" className="career-nav-item" aria-label={copy.speakingPractice} title={copy.speakingPractice}>
               <Icon name="language" /><span>{copy.speakingPractice}</span>
             </a>
-            <a href="#achievements" className="career-nav-item">
+            <a href="#achievements" className="career-nav-item" aria-label={copy.achievements} title={copy.achievements}>
               <Icon name="shield" /><span>{copy.achievements}</span>
             </a>
-            <a href="#learning-progress" className="career-nav-item">
+            <a href="#learning-progress" className="career-nav-item" aria-label={copy.progress} title={copy.progress}>
               <Icon name="flag" /><span>{copy.progress}</span>
             </a>
-            <span className="career-nav-item is-disabled" aria-disabled="true" title={copy.settingsHint}>
+            <span className="career-nav-item is-disabled" aria-disabled="true" aria-label={copy.settings} title={copy.settingsHint}>
               <Icon name="lock" /><span>{copy.settings}<small>{copy.settingsHint}</small></span>
             </span>
           </nav>
 
-          <Link to="/" className="career-new-goal"><Icon name="compass" />{t("journey.newGoal")}</Link>
-          <a className="career-help-card" href="#ai-coach">
+          <Link to="/" className="career-new-goal" aria-label={t("journey.newGoal")} title={t("journey.newGoal")}><Icon name="compass" /><span>{t("journey.newGoal")}</span></Link>
+          <a className="career-help-card" href="#ai-coach" aria-label={`${copy.helpTitle} ${copy.askCoach}`}>
             <span className="career-help-icon"><Icon name="sparkles" /></span>
             <strong>{copy.helpTitle}</strong>
             <span>{copy.helpDescription}</span>
