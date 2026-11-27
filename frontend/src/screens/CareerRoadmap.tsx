@@ -330,22 +330,6 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
                 <div><Icon name="compass" /><span>{copy.opportunities}</span></div>
               </div>
             </div>
-            <details className="career-profile-menu" id="learner-profile">
-              <summary aria-label={`${copy.learnerProfile}: ${job}`}>
-                <span className="career-profile-avatar" aria-hidden="true">{job.slice(0, 1)}</span>
-                <span className="career-profile-summary"><strong>{job}</strong><small>{copy.learnerProfile}</small></span>
-                <span className="career-profile-chevron" aria-hidden="true" />
-              </summary>
-              <div className="career-profile-popover">
-                <h3>{copy.learnerProfile}</h3>
-                <dl>
-                  <dt>{copy.experience}</dt><dd>{profile.experience}</dd>
-                  <dt>{copy.goal}</dt><dd>{profile.goal}</dd>
-                  <dt>{copy.localKnowledge}</dt><dd>{profile.local_knowledge}</dd>
-                  {profile.areas.length > 0 && <><dt>{copy.areas}</dt><dd>{profile.areas.join(", ")}</dd></>}
-                </dl>
-              </div>
-            </details>
           </section>
 
         <div className="career-main-column">
@@ -523,6 +507,22 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
             </div>
           </section>
         </aside>
+        <details className="career-profile-menu" id="learner-profile">
+          <summary aria-label={`${copy.learnerProfile}: ${job}`}>
+            <span className="career-profile-avatar" aria-hidden="true">{job.slice(0, 1)}</span>
+            <span className="career-profile-summary"><strong>{job}</strong><small>{copy.learnerProfile}</small></span>
+            <span className="career-profile-chevron" aria-hidden="true" />
+          </summary>
+          <div className="career-profile-popover">
+            <h3>{copy.learnerProfile}</h3>
+            <dl>
+              <dt>{copy.experience}</dt><dd>{profile.experience}</dd>
+              <dt>{copy.goal}</dt><dd>{profile.goal}</dd>
+              <dt>{copy.localKnowledge}</dt><dd>{profile.local_knowledge}</dd>
+              {profile.areas.length > 0 && <><dt>{copy.areas}</dt><dd>{profile.areas.join(", ")}</dd></>}
+            </dl>
+          </div>
+        </details>
       </div>
     </main>
   );
