@@ -6,7 +6,7 @@ import GuideCard from "../components/GuideCard";
 import { LANGUAGE_LABELS, type Language, type SearchResult } from "../types";
 
 const STEPS = [
-  { n: "1", title: "Find a verified guide", text: "Every guide has passed a spoken exam in the language you want." },
+  { n: "1", title: "Find a verified guide", text: "Every listed guide holds Level 2 or higher language verification." },
   { n: "2", title: "Request your trip", text: "Describe the day you want. The guide reads it and decides." },
   { n: "3", title: "Review after you travel", text: "Once the guide completes the trip, you can leave an honest review." },
 ];
@@ -53,7 +53,7 @@ export default function Home() {
               <span className="accent-green">local eyes</span>
             </h1>
             <p className="lead">
-              Connect with guides who speak your language, know the hidden corners, and have proved it in a spoken exam.
+              Connect with guides who speak your language, know the hidden corners, and have verified language skills.
             </p>
             <div className="hero-actions">
               <Link className="btn btn-primary btn-xl" to="/search">
@@ -83,8 +83,8 @@ export default function Home() {
               <div className="stat">
                 <Icon><circle cx="12" cy="9" r="5" /><path d="M9 13.5L7.5 21l4.5-2 4.5 2-1.5-7.5" /></Icon>
                 <div>
-                  <strong>1 exam</strong>
-                  <span>Spoken, before any badge</span>
+                  <strong>Level 2+</strong>
+                  <span>Minimum verified language level</span>
                 </div>
               </div>
             </div>

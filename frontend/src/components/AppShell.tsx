@@ -4,11 +4,13 @@ import { Link, useLocation } from "react-router-dom";
 import { useI18n } from "../i18n";
 import GradientWaves from "./GradientWaves";
 import Icon from "./Icon";
+import { useAuth } from "../auth";
 
 type Theme = "dark" | "light";
 
 /** Shared visual shell; only the wave rendering is reused from the reference. */
 export default function AppShell({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
   const isHome = useLocation().pathname === "/";
   const { lang, setLang, t } = useI18n();
   const [theme, setTheme] = useState<Theme>(() =>
@@ -49,6 +51,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
           <span>SkillVoyage<span className="brand-ai">AI</span></span>
         </Link>
         <div className="header-actions">
+          {!loading && (user ? <Link className="pill-link" to="/profile">{user.name.split(" ")[0]} · My profile</Link> : <><Link className="pill-link" to="/login">Sign in</Link><Link className="pill-link" to="/signup">Create account</Link></>)}
           <button
             type="button"
             className="icon-button lang-toggle"

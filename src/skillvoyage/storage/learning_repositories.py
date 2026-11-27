@@ -206,6 +206,13 @@ class SessionRepository:
             raise NotFoundError(msg)
         return self._from_row(row)
 
+    def list_recent(self) -> list[Session]:
+        """Read recent learning activity for the dedicated administration console."""
+        return [
+            self._from_row(row)
+            for row in self._db.query_all("SELECT * FROM sessions ORDER BY id DESC LIMIT 500")
+        ]
+
     def set_status(self, session_id: int, status: SessionStatus) -> None:
         """Change a session's status."""
         self._db.execute("UPDATE sessions SET status = ? WHERE id = ?", (status.value, session_id))

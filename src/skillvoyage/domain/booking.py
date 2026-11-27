@@ -31,6 +31,7 @@ class BookingRequest:
     completed_on: date | None = None
     responded_on_time: bool | None = None
     reviewed: bool = False
+    tourist_account_id: int | None = None
 
 
 RESPONSE_WINDOW_DAYS = 1

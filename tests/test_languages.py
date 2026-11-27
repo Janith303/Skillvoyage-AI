@@ -21,6 +21,7 @@ from skillvoyage.services.intake_copy import SINHALA, writes_sinhala
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_guide
 
 EMPTY = IntakeProfile(
     goal="",
@@ -116,6 +117,7 @@ def test_sinhala_switch_chooses_sinhala_replies_even_for_english_text(service):
 def test_http_sinhala_switch_reaches_the_coach_questions(intake_app):
     service, ctx = intake_app
     with TestClient(create_api(ctx, service)) as client:
+        login_test_guide(client, ctx)
         response = client.post(
             "/onboarding",
             json={

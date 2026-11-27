@@ -90,6 +90,7 @@ def client():
         live=False,
     )
     with TestClient(create_api(ctx, intake)) as test_client:
+        test_client.headers.update({"X-SkillVoyage-Request": "1"})
         yield test_client
     db.close()
 

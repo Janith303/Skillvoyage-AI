@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError, savedBookingIds } from "../api";
+import { api, ApiError } from "../api";
 import { LANGUAGE_LABELS, type Booking } from "../types";
 
 const STEPS = ["Requested", "Accepted", "Completed", "Reviewed"] as const;
@@ -13,41 +13,40 @@ function currentStep(booking: Booking): number {
   return 0;
 }
 
-/** Trips requested from this browser. A review opens only once the guide completes the trip. */
+/** Account-owned current and previous trips, available on every device. */
 export default function MyTrips() {
   const [trips, setTrips] = useState<Booking[] | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [tab, setTab] = useState("current");
 
   useEffect(() => {
     let current = true;
-    const ids = savedBookingIds();
-    if (ids.length === 0) {
-      setTrips([]);
-      return undefined;
-    }
-    Promise.all(ids.map((id) => api.booking(id).catch(() => null)))
-      .then((found) => { if (current) setTrips(found.filter((b): b is Booking => b !== null)); })
-      .catch(() => { if (current) setError("Your trips couldn't load. Please try again."); });
+    setError("");
+    api.myBookings()
+      .then((found) => { if (current) setTrips(found); })
+      .catch((reason: unknown) => { if (current) setError(reason instanceof ApiError ? reason.message : "Your trips couldn't load. Please try again."); });
     return () => { current = false; };
   }, [reload]);
 
+  const visible = trips?.filter(trip => tab === "all" || (tab === "current" ? ["requested", "accepted"].includes(trip.status) : ["completed", "declined"].includes(trip.status)));
   return (
     <div className="stack-xl">
-      <header>
-        <h1 className="page-title">My trips</h1>
-        <p className="muted">Trips requested from this device. There are no accounts yet.</p>
+      <header className="member-page-heading">
+        <div><span className="account-kicker">EVERY JOURNEY HAS A STORY</span><h1>My bookings</h1>
+        <p>Your upcoming plans and the memories you’ve made.</p></div><Link className="btn btn-primary" to="/search">Plan another journey →</Link>
       </header>
-      {error && <p className="alert" role="alert">{error}</p>}
+      <div className="member-tabs" role="tablist" aria-label="Booking history">{[["current", "Current bookings"], ["past", "Past journeys"], ["all", "All bookings"]].map(([value, label]) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)}>{label}</button>)}</div>
+      {error && <p className="alert" role="alert">{error} <button onClick={() => setReload(value => value + 1)}>Try again</button></p>}
       {trips === null && !error && <p className="muted" role="status">Loading your trips…</p>}
-      {trips?.length === 0 && (
+      {visible?.length === 0 && (
         <div className="card empty">
-          <p>No trips yet.</p>
+          <h2>{tab === "past" ? "The memories are still ahead." : "Your next adventure starts here."}</h2><p>No {tab === "all" ? "" : tab} bookings yet.</p>
           <Link className="btn btn-primary" to="/search">Find a guide</Link>
         </div>
       )}
       <div className="stack">
-        {trips?.map((trip) => (
+        {visible?.map((trip) => (
           <article key={trip.id} className="card trip">
             <div className="trip-head">
               <div>
@@ -56,11 +55,11 @@ export default function MyTrips() {
               </div>
               <span className={`status status-${trip.status}`}>{trip.status}</span>
             </div>
-            <ol className="timeline" aria-label="Trip progress">
+            {trip.status !== "declined" && <ol className="timeline" aria-label="Trip progress">
               {STEPS.map((step, index) => (
                 <li key={step} className={index <= currentStep(trip) ? "done" : ""}>{step}</li>
               ))}
-            </ol>
+            </ol>}
             <p className="quote">“{trip.message}”</p>
             {trip.status === "declined" && <p className="muted">This guide could not take the trip. Try another guide.</p>}
             {trip.status === "completed" && !trip.reviewed && (

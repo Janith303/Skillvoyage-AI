@@ -22,7 +22,9 @@ from skillvoyage.domain.models import (
     TargetLanguage,
     Worker,
 )
-from skillvoyage.errors import NotFoundError
+from skillvoyage.errors import NotFoundError, ValidationError
+from skillvoyage.storage.accounts import AccountRepository
+from skillvoyage.storage.administrators import AdministratorRepository
 from skillvoyage.storage.booking_requests import BookingRequestRepository
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.learning_repositories import RoadmapRepository, SessionRepository
@@ -96,6 +98,13 @@ class WorkerRepository:
             (json.dumps(list(strengths)), worker_id),
         )
 
+    def update_work(self, worker_id: int, job: JobType, town: str) -> None:
+        """Update the service area and work type without replacing learning history."""
+        self.get(worker_id)
+        self._db.execute(
+            "UPDATE workers SET job = ?, town = ? WHERE id = ?", (job.value, town, worker_id)
+        )
+
 
 class ProgressRepository:
     """Per-language learning progress."""
@@ -167,7 +176,7 @@ class ProgressRepository:
 
 
 class BadgeRepository:
-    """Verified badges. Issue them only through ``ExamService``."""
+    """Exam badges plus auditable administrative verification adjustments."""
 
     def __init__(self, db: Database) -> None:
         self._db = db
@@ -179,9 +188,11 @@ class BadgeRepository:
             worker_id=row["worker_id"],
             language=TargetLanguage(row["language"]),
             level=SpeakingLevel(row["level"]),
-            score=row["score"],
+            score=row["score"] if row["source"] == "exam" else None,
             issued_on=date.fromisoformat(row["issued_on"]),
             expires_on=date.fromisoformat(row["expires_on"]),
+            source=row["source"],
+            revoked=bool(row["revoked"]),
         )
 
     def issue(
@@ -222,21 +233,102 @@ class BadgeRepository:
         self, worker_id: int, language: TargetLanguage, on: date
     ) -> SpeakingLevel | None:
         """Return the highest unexpired badge level in a language, if any."""
+        badge = self.highest_active_badge(worker_id, language, on)
+        return badge.level if badge else None
+
+    def highest_active_badge(
+        self, worker_id: int, language: TargetLanguage, on: date
+    ) -> Badge | None:
+        """Read the effective language credential, including its verification source."""
         row = self._db.query_one(
-            "SELECT MAX(level) AS level FROM badges "
-            "WHERE worker_id = ? AND language = ? AND expires_on >= ?",
-            (worker_id, language.value, on.isoformat()),
+            "SELECT * FROM badges WHERE worker_id = ? AND language = ? "
+            "AND revoked = 0 AND issued_on <= ? AND expires_on >= ? "
+            "ORDER BY level DESC, issued_on DESC, id DESC LIMIT 1",
+            (worker_id, language.value, on.isoformat(), on.isoformat()),
         )
-        return None if row is None else _level(row["level"])
+        return self._from_row(row) if row else None
 
     def worker_ids_with_active_badge(self, language: TargetLanguage, on: date) -> list[int]:
         """Return ids of workers holding an unexpired badge in a language."""
         rows = self._db.query_all(
-            "SELECT DISTINCT worker_id FROM badges WHERE language = ? AND expires_on >= ? "
+            "SELECT DISTINCT worker_id FROM badges WHERE language = ? "
+            "AND revoked = 0 AND issued_on <= ? AND expires_on >= ? "
             "ORDER BY worker_id",
-            (language.value, on.isoformat()),
+            (language.value, on.isoformat(), on.isoformat()),
         )
         return [r["worker_id"] for r in rows]
+
+    def admin_adjust(
+        self,
+        worker_id: int,
+        language: TargetLanguage,
+        level: SpeakingLevel | None,
+        admin_id: int,
+        reason: str,
+        today: date,
+        expires_on: date | None,
+    ) -> None:
+        """Atomically replace effective verification and retain credentials and an audit record."""
+        previous = self.highest_active_level(worker_id, language, today)
+        with self._db.transaction() as conn:
+            conn.execute(
+                "UPDATE badges SET revoked = 1 WHERE worker_id = ? AND language = ?",
+                (worker_id, language.value),
+            )
+            if level is not None and expires_on is not None:
+                # Legacy score is required; _from_row exposes admin scores as None.
+                conn.execute(
+                    "INSERT INTO badges "
+                    "(worker_id, language, level, score, issued_on, expires_on, source) "
+                    "VALUES (?, ?, ?, 0, ?, ?, 'admin')",
+                    (
+                        worker_id,
+                        language.value,
+                        int(level),
+                        today.isoformat(),
+                        expires_on.isoformat(),
+                    ),
+                )
+            conn.execute(
+                "INSERT INTO language_progress (worker_id, language, verified_level) "
+                "VALUES (?, ?, ?) ON CONFLICT(worker_id, language) "
+                "DO UPDATE SET verified_level = excluded.verified_level",
+                (worker_id, language.value, int(level) if level is not None else None),
+            )
+            conn.execute(
+                "INSERT INTO guide_admin_events "
+                "(worker_id, language, administrator_id, previous_level, new_level, reason, "
+                "created_on, expires_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    worker_id,
+                    language.value,
+                    admin_id,
+                    int(previous) if previous else None,
+                    int(level) if level is not None else None,
+                    reason,
+                    today.isoformat(),
+                    expires_on.isoformat() if expires_on else None,
+                ),
+            )
+
+    def admin_history(self, worker_id: int) -> list[dict[str, Any]]:
+        """Read recent verification changes with the responsible administrator."""
+        return [
+            dict(row)
+            for row in self._db.query_all(
+                "SELECT * FROM ("
+                "SELECT e.id, e.worker_id, e.language, e.previous_level, e.new_level, e.reason, "
+                "e.created_on, e.expires_on, e.administrator_id, a.username AS admin_name, "
+                "1 AS generation FROM guide_admin_events e "
+                "JOIN administrators a ON a.id = e.administrator_id WHERE e.worker_id = ? "
+                "UNION ALL SELECT -e.id, e.worker_id, e.language, e.previous_level, e.new_level, "
+                "e.reason, e.created_on, e.expires_on, NULL, a.name, 0 "
+                "FROM guide_verification_events e JOIN accounts a ON a.id = e.admin_account_id "
+                "WHERE e.worker_id = ?) "
+                "ORDER BY created_on DESC, generation DESC, ABS(id) DESC LIMIT 20",
+                (worker_id, worker_id),
+            )
+        ]
 
 
 class MemoryRepository:
@@ -337,6 +429,28 @@ class ReviewRepository:
             (worker_id, rating, comment, created_on.isoformat()),
         )
 
+    def add_for_booking(self, booking_id: int, rating: int, comment: str, today: date) -> None:
+        """Save feedback and mark the completed trip reviewed in one transaction."""
+        with self._db.transaction() as conn:
+            booking = conn.execute(
+                "SELECT * FROM booking_requests WHERE id = ?", (booking_id,)
+            ).fetchone()
+            if booking is None or booking["status"] != "completed" or booking["reviewed"]:
+                raise ValidationError("This completed trip cannot be reviewed again.")
+            conn.execute(
+                "INSERT INTO reviews (worker_id, booking_id, rating, comment, created_on) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (booking["worker_id"], booking_id, rating, comment, today.isoformat()),
+            )
+            conn.execute("UPDATE booking_requests SET reviewed = 1 WHERE id = ?", (booking_id,))
+
+    def average(self, worker_id: int) -> float | None:
+        """Return the real average or no rating when no traveller has reviewed the guide."""
+        row = self._db.query_one(
+            "SELECT AVG(rating) AS rating FROM reviews WHERE worker_id = ?", (worker_id,)
+        )
+        return round(float(row["rating"]), 1) if row and row["rating"] is not None else None
+
     def list_for_worker(self, worker_id: int) -> list[Review]:
         """Return a worker's reviews, newest first."""
         rows = self._db.query_all(
@@ -391,6 +505,8 @@ class Repositories:
     booking_requests: BookingRequestRepository
     roadmap: RoadmapRepository
     sessions: SessionRepository
+    accounts: AccountRepository
+    administrators: AdministratorRepository
 
     @classmethod
     def create(cls, db: Database) -> Self:
@@ -405,4 +521,6 @@ class Repositories:
             booking_requests=BookingRequestRepository(db),
             roadmap=RoadmapRepository(db),
             sessions=SessionRepository(db),
+            accounts=AccountRepository(db),
+            administrators=AdministratorRepository(db),
         )

@@ -196,6 +196,13 @@ ul, ol { margin: 0; padding: 0; }
 .quote { border-left: 3px solid var(--accent); padding-left: 12px; color: var(--muted); font-style: italic; }
 .review { display: flex; flex-direction: column; gap: 12px; border-top: 1px dashed var(--line); padding-top: 16px; }
 .review h3 { margin: 0; }
+.guide-reviews { margin-top: 20px; }
+.review-average, .guide-rating { color: var(--green); font-weight: 600; }
+.traveller-review { border-top: 1px solid var(--line); padding-top: 18px; }
+.traveller-review > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; }
+.traveller-review > div > span { color: #b66a18; letter-spacing: 2px; }
+.traveller-review time, .traveller-review small { color: var(--muted); font-size: .82rem; }
+.traveller-review p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .stars { display: flex; gap: 4px; }
 .star { background: none; border: 0; font-size: 1.6rem; color: #d7cfc2; cursor: pointer; padding: 0 2px; }
 .star.is-on { color: var(--accent); }

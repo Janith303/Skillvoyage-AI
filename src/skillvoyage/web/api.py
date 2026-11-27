@@ -23,13 +23,15 @@ from skillvoyage.audio import (
     build_stt_clients,
     build_tts,
 )
-from skillvoyage.config import Settings
+from skillvoyage.config import Settings, WebSettings
 from skillvoyage.domain.booking import BookingRequest
 from skillvoyage.domain.intake import ProfileInterpreter
 from skillvoyage.domain.learning import SessionKind, Speaker
 from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
 from skillvoyage.errors import (
     AudioError,
+    AuthenticationError,
+    AuthorizationError,
     ConfigurationError,
     LLMError,
     NotFoundError,
@@ -47,8 +49,8 @@ from skillvoyage.services.journey import JourneyService
 from skillvoyage.services.knowledge import LocalKnowledge
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.intake import IntakeRepository
-from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.tuning import Tuning
+from skillvoyage.web.accounts import AccountAccess, install_account_routes
 
 
 class OpeningPrompt(BaseModel):
@@ -127,7 +129,7 @@ class BookingRequestBody(BaseModel):
     """A tourist asks a guide for a trip."""
 
     worker_id: int
-    tourist_name: str = Field(min_length=1, max_length=60)
+    tourist_name: str = Field(default="", max_length=60)
     language: TargetLanguage
     message: str = Field(min_length=1, max_length=500)
 
@@ -168,8 +170,6 @@ def create_api(
             tts = build_tts(settings)
         owned_db = Database(settings.db_path, check_same_thread=False)
         ctx = AppContext.create(llm, owned_db, tuning=Tuning.load(settings.tuning_path))
-        if not ctx.repos.workers.list_all():  # first start on an empty database: demo guides
-            seed_demo_data(ctx.repos, ctx.clock())
         interpreter: ProfileInterpreter = (
             LiveProfileInterpreter(llm) if live else GuidedProfileInterpreter()
         )
@@ -188,7 +188,7 @@ def create_api(
     if not service.live:
         context = replace(context, exams=ExamService(context.repos, context.clock, certify=False))
     platform = LearningPlatform(context)
-    bookings = BookingService(context.repos, context.clock, platform.submit_review)
+    bookings = BookingService(context.repos, context.clock, platform.react_to_review)
     knowledge = LocalKnowledge.load(include_drafts=include_drafts)
     journey = JourneyService(
         context.repos,
@@ -198,6 +198,8 @@ def create_api(
         practice=not service.live,
     )
     lock = RLock()
+    web_settings = WebSettings.from_env()
+    access = AccountAccess(context, service, lock, web_settings)
 
     def with_audio_capabilities(state: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -213,17 +215,15 @@ def create_api(
             owned_db.close()
 
     app = FastAPI(title="SkillVoyageAI", lifespan=lifespan)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
-    )
 
     @app.exception_handler(SkillVoyageError)
     async def application_error(_request: Request, exc: SkillVoyageError) -> JSONResponse:
         status = (
-            404
+            401
+            if isinstance(exc, AuthenticationError)
+            else 403
+            if isinstance(exc, AuthorizationError)
+            else 404
             if isinstance(exc, NotFoundError)
             else 503
             if isinstance(exc, (LLMError, AudioError, ConfigurationError))
@@ -238,10 +238,17 @@ def create_api(
         return JSONResponse(status_code=status, content={"detail": detail})
 
     @app.post("/onboarding")
-    def start(body: OpeningPrompt) -> dict[str, Any]:
+    def start(body: OpeningPrompt, request: Request) -> dict[str, Any]:
         """Extract the opening intent and start worker discovery."""
         with lock:
-            return with_audio_capabilities(service.start(body.prompt, body.language))
+            user = access.user(request)
+            saved = context.repos.accounts.conversations(user.id)
+            if saved:
+                return with_audio_capabilities(service.get(saved[0]))
+            state = service.start(body.prompt, body.language, worker_id=user.worker_id)
+            context.repos.accounts.own_intake(user.id, state["id"])
+            access.sync_worker(user, state)
+            return with_audio_capabilities(state)
 
     @app.get("/onboarding/{conversation_id}")
     def resume(conversation_id: str) -> dict[str, Any]:
@@ -250,12 +257,12 @@ def create_api(
             return with_audio_capabilities(service.get(conversation_id))
 
     @app.post("/onboarding/{conversation_id}/answers")
-    def answer(conversation_id: str, body: InterviewAnswer) -> dict[str, Any]:
+    def answer(conversation_id: str, body: InterviewAnswer, request: Request) -> dict[str, Any]:
         """Continue discovery or the provisional knowledge check."""
         with lock:
-            return with_audio_capabilities(
-                service.reply(conversation_id, body.text, body.revision, body.language)
-            )
+            state = service.reply(conversation_id, body.text, body.revision, body.language)
+            access.sync_worker(access.user(request), state)
+            return with_audio_capabilities(state)
 
     @app.get("/onboarding/{conversation_id}/prompt-audio")
     def onboarding_prompt_audio(conversation_id: str, revision: int = Query(ge=0)) -> Response:
@@ -331,6 +338,7 @@ def create_api(
                     revision,
                     ui_language,
                 )
+                access.sync_worker(access.user(request), conversation)
                 return {
                     "transcript": text,
                     "conversation": with_audio_capabilities(conversation),
@@ -373,9 +381,10 @@ def create_api(
             return response
 
     @app.post("/sessions")
-    def start_session(body: SessionStart) -> dict[str, Any]:
+    def start_session(body: SessionStart, request: Request) -> dict[str, Any]:
         """Start a selected available quest or assessment, or resume its open session."""
         with lock:
+            access.auth.require_worker(access.user(request), body.worker_id)
             active = context.repos.sessions.open_for_worker(body.worker_id, body.language)
             if body.kind == "quest":
                 item = journey.require_quest(body.worker_id, body.language, body.roadmap_item_id)
@@ -501,10 +510,13 @@ def create_api(
             )
 
     @app.get("/search")
-    def search(language: TargetLanguage, town: str | None = None) -> list[dict[str, Any]]:
+    def search(
+        language: TargetLanguage, town: str | None = None, verified_only: bool = True
+    ) -> list[dict[str, Any]]:
         """Keep the existing tourist route compatible with the shared ranking service."""
         with lock:
-            return [
+            ranked = context.ranking.rank(language, town)
+            results = [
                 {
                     "worker_id": item.worker.id,
                     "name": item.worker.name,
@@ -512,18 +524,29 @@ def create_api(
                     "job_description": item.worker.job_description,
                     "town": item.worker.town,
                     "verified_level": item.verified_level,
+                    "verification_source": badge.source
+                    if (
+                        badge := context.repos.badges.highest_active_badge(
+                            item.worker.id, language, context.clock()
+                        )
+                    )
+                    else None,
                     "score": item.score,
+                    "review_count": len(context.repos.reviews.list_for_worker(item.worker.id)),
+                    "average_rating": context.repos.reviews.average(item.worker.id),
                     "strengths": item.worker.strengths,
                     "strengths_status": "confirmed"
                     if item.worker.strengths_confirmed
                     else "self-described",
                 }
-                for item in context.ranking.rank(language, town)
+                for item in ranked
+                if access.directory.visible(item.worker.id, language)
             ]
+            return results
 
     @app.get("/workers")
     def list_workers() -> list[dict[str, Any]]:
-        """Workers for the demo picker and the tourist directory."""
+        """Only registered guides with active Level 2+ verification are public."""
         with lock:
             return [
                 {
@@ -534,6 +557,7 @@ def create_api(
                     "town": w.town,
                 }
                 for w in context.repos.workers.list_all()
+                if access.directory.visible(w.id)
             ]
 
     @app.get("/workers/{worker_id}/state")
@@ -543,6 +567,8 @@ def create_api(
         """A worker's roadmap for one language, and their active badges."""
         with lock:
             worker = context.repos.workers.get(worker_id)
+            if not access.directory.visible(worker_id):
+                raise NotFoundError("This guide profile is not available.")
             return {
                 "worker": {
                     "id": worker.id,
@@ -551,15 +577,21 @@ def create_api(
                     "job_description": worker.job_description,
                     "town": worker.town,
                 },
-                "roadmap": context.roadmap.summary(worker_id, language),
+                "roadmap": [],
+                "bio": context.repos.accounts.public_bio(worker_id),
+                "reviews": [asdict(r) for r in context.repos.reviews.list_for_worker(worker_id)],
+                "strengths": worker.strengths,
+                "strengths_status": "confirmed" if worker.strengths_confirmed else "self-described",
                 "badges": [
                     {
                         "language": b.language.value,
                         "level": int(b.level),
                         "score": b.score,
+                        "source": b.source,
                         "expires": b.expires_on.isoformat(),
                     }
                     for b in context.repos.badges.list_for_worker(worker_id)
+                    if b.is_active(context.clock()) and int(b.level) >= 2
                 ],
             }
 
@@ -582,11 +614,16 @@ def create_api(
         }
 
     @app.post("/bookings")
-    def request_booking(body: BookingRequestBody) -> dict[str, Any]:
+    def request_booking(body: BookingRequestBody, request: Request) -> dict[str, Any]:
         """A tourist asks a guide for a trip. The guide must still approve it."""
         with lock:
+            user = access.auth.require(access.user(request), "tourist")
+            if not access.directory.visible(body.worker_id, body.language):
+                raise ValidationError(
+                    "This guide is not available for verified bookings in this language."
+                )
             booking = bookings.request(
-                body.worker_id, body.tourist_name, body.language, body.message
+                body.worker_id, user.name, body.language, body.message, tourist_account_id=user.id
             )
             return _booking_view(booking)
 
@@ -602,22 +639,52 @@ def create_api(
         with lock:
             return [_booking_view(b) for b in bookings.for_guide(worker_id)]
 
+    @app.get("/account/bookings")
+    def account_bookings(request: Request) -> list[dict[str, Any]]:
+        """Read current and historical trips owned by the signed-in account."""
+        with lock:
+            user = access.user(request)
+            rows = (
+                context.repos.booking_requests.list_for_worker(user.worker_id)
+                if user.role == "guide" and user.worker_id
+                else context.repos.booking_requests.list_for_tourist(user.id)
+            )
+            return [_booking_view(b) for b in rows]
+
+    @app.get("/admin/workers")
+    def admin_workers() -> list[dict[str, Any]]:
+        """Include legacy workers so an admin can link their existing guide accounts."""
+        with lock:
+            return [asdict(worker) for worker in context.repos.workers.list_all()]
+
+    @app.get("/admin/bookings")
+    def admin_bookings() -> list[dict[str, Any]]:
+        """Read booking activity for administration."""
+        with lock:
+            return [_booking_view(b) for b in context.repos.booking_requests.list_all()]
+
     @app.post("/bookings/{booking_id}/respond")
-    def respond_booking(booking_id: int, body: GuideAnswer) -> dict[str, Any]:
+    def respond_booking(booking_id: int, body: GuideAnswer, request: Request) -> dict[str, Any]:
         """The guide accepts or declines. Nothing is accepted automatically."""
         with lock:
+            access.auth.require_worker(access.user(request), body.worker_id)
             return _booking_view(bookings.respond(booking_id, body.worker_id, body.accept))
 
     @app.post("/bookings/{booking_id}/complete")
-    def complete_booking(booking_id: int, body: GuideIdentity) -> dict[str, Any]:
+    def complete_booking(booking_id: int, body: GuideIdentity, request: Request) -> dict[str, Any]:
         """The guide marks an accepted trip as completed; only then can the tourist review it."""
         with lock:
+            access.auth.require_worker(access.user(request), body.worker_id)
             return _booking_view(bookings.complete(booking_id, body.worker_id))
 
     @app.post("/reviews")
-    def review(body: ReviewBody) -> dict[str, str]:
+    def review(body: ReviewBody, request: Request) -> dict[str, str]:
         """Review a completed trip once; the Coach Planner then reacts to the feedback."""
         with lock:
+            user = access.user(request)
+            booking = bookings.get(body.booking_id)
+            if booking.tourist_account_id != user.id:
+                raise AuthorizationError("You can review only your own completed trips.")
             return {"summary": bookings.review(body.booking_id, body.rating, body.comment)}
 
     @app.get("/knowledge/routes")
@@ -647,4 +714,13 @@ def create_api(
         """Expose readiness without disclosing provider details or credentials."""
         return {"status": "ok", "mode": "live" if service.live else "guided"}
 
+    install_account_routes(app, access, web_settings)
+    # Wrap authentication responses as well, so a separate allowed frontend can read 401/403.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[*web_settings.allowed_origins, *web_settings.admin_origins],
+        allow_credentials=True,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", "X-SkillVoyage-Request"],
+    )
     return app

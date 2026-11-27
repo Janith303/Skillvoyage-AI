@@ -3,11 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import Icon from "../components/Icon";
 import { useI18n } from "../i18n";
+import { useAuth } from "../auth";
 
 /** One natural-language prompt starts profile discovery; no role or language picker. */
 export default function RoleChoice() {
   const { t, lang } = useI18n();
-  const [query, setQuery] = useState("");
+  const { user, loading } = useAuth();
+  const [query, setQuery] = useState(() => {
+    try { return sessionStorage.getItem("skillvoyage-pending-prompt") ?? ""; } catch { return ""; }
+  });
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState("");
   const navigate = useNavigate();
@@ -15,12 +19,19 @@ export default function RoleChoice() {
   async function start() {
     const text = query.trim();
     if (!text || sent !== null) return;
+    if (!user) {
+      try { sessionStorage.setItem("skillvoyage-pending-prompt", text); } catch { /* Optional draft storage. */ }
+      navigate("/signup?role=guide&next=%2F");
+      return;
+    }
+    if (user.role === "tourist") { navigate("/profile"); return; }
     // Show the message straight away and clear the box, so the user sees what was sent.
     setSent(text);
     setQuery("");
     setError("");
     try {
       const conversation = await api.startOnboarding(text, lang);
+      try { sessionStorage.removeItem("skillvoyage-pending-prompt"); } catch { /* Optional draft storage. */ }
       navigate(`/worker?conversation=${conversation.id}`);
     } catch {
       setError(t("home.error"));
@@ -70,7 +81,7 @@ export default function RoleChoice() {
           />
           <div className="search-panel-actions">
             <span className="composer-hint">{t("home.hint")}</span>
-            <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy} aria-label={t("home.send")}>
+            <button type="submit" className="primary-button search-submit" disabled={!query.trim() || busy || loading} aria-label={t("home.send")}>
               <Icon name="compass" />
             </button>
           </div>

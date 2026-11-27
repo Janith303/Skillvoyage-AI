@@ -8,6 +8,11 @@ Languages taught: German, Russian and Chinese. Explanations are planned in Sinha
 
 Rules for contributors: [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)
 
+Shared accounts, profile pages and role dashboards: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+Tourists create traveller accounts; workers create guide accounts. The same identity connects
+learning progress, verification and bookings across both sites. Administration is a third frontend
+in `admin-web/`, with its own console login: username `admin`, password `admin123`.
+
 ## What is in the repo
 
 | Part | Folder | What it is |
@@ -16,7 +21,8 @@ Rules for contributors: [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)
 | API | `src/skillvoyage/web/api.py` | One FastAPI app used by both websites |
 | Worker site | `frontend/` | React app: onboarding, roadmap, quests, exams (SkillVoyageAI) |
 | Tourist booking site | `tourist-web/` | React app: find a verified guide, request a trip, review (Trust Guide) |
-| Tests | `tests/` | 126 tests, all offline (no API key needed) |
+| Admin console | `admin-web/` | Separate frontend: manage accounts, guides, learning, bookings and reviews |
+| Tests | `tests/` | Offline learning, account, booking and API checks (no API key needed) |
 
 The tourist site's name is set in one place, `tourist-web/src/brand.ts`.
 
@@ -60,7 +66,22 @@ npm run dev
 
 Open http://localhost:5174
 
-Both websites reach the API through `/api`, which the Vite dev server forwards to port 8000.
+**5. Start the admin console** (fourth terminal):
+
+```powershell
+cd admin-web
+npm install
+npm run dev
+```
+
+Open http://localhost:5175 and sign in with username `admin` and password `admin123`.
+The API creates the console operator automatically, separately from all traveller/guide accounts.
+
+All three frontends reach the same API through `/api`, forwarded to port 8000 by Vite.
+
+Traveller and guide sign-ins are separate and checked by the API. Use **Guide sign in** on the tourist site for the same guide account used in SkillVoyage. Guides become public at active **Level 2 (Helper)** verification or above. In the admin console, **Guides & verification → Quick level approval** approves registered guides without completing each learning step.
+
+New databases start empty. To clean original sample guides from an older database (with an automatic backup), stop the API and run `.\.venv\Scripts\python.exe -m skillvoyage.cli.clean_demo` with `PYTHONPATH=src`. See [accounts documentation](docs/ACCOUNTS.md).
 
 ## Settings (`.env`)
 
@@ -115,9 +136,13 @@ One supervisor and four specialists share one memory (SQLite). Every agent is th
 
 Rules are plain code, not prompts, so no model can bend them: turn order, the exam time limit,
 difficulty moving one step at a time, exam eligibility (every quest done, one exam at a time,
-retake cooldown), a pass mark of 75, badges only from `ExamService` on an ended exam, ranking weights
+retake cooldown), a pass mark of 75, exam badges from `ExamService` on an ended exam, ranking weights
 40/30/15/15, a 12-month badge expiry, and reviews only after a completed trip. Anything a user or
 tourist types is passed to the agents as untrusted data (`safety.py`).
+
+Admins can also grant, adjust or revoke a guide's language verification in the separate console's
+**Guides & verification** section. These approvals are labelled separately, audited with a reason, and never
+fabricate exam scores or quest completion. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 
 ## Layout
 
@@ -194,6 +219,7 @@ with local knowledge, both websites, and a live Gemini run of interview, placeme
 - The coach is still too lenient on grammar errors in the calibration set.
 - The exam has not yet been run end to end with a live model.
 - Sinhala and Tamil output has not been checked by a native speaker.
-- Booking has no login, and requests are not translated for guides.
+- Account email verification and password recovery are not built yet; booking requests are not
+  translated for guides.
 - The local routes are unverified drafts until a local guide checks them.
 - The tourist site's name ("Trust Guide") should be checked as a trademark before launch.

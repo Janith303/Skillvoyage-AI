@@ -46,8 +46,8 @@ export default function Search() {
     setAvailableGuides(null);
     setResults(null);
 
-    const allGuidesRequest = api.search(language);
-    const matchingGuidesRequest = town ? api.search(language, town) : allGuidesRequest;
+    const allGuidesRequest = api.search(language, undefined, true);
+    const matchingGuidesRequest = town ? api.search(language, town, true) : allGuidesRequest;
     Promise.all([allGuidesRequest, matchingGuidesRequest])
       .then(([allGuides, matchingGuides]) => {
         if (current) {
@@ -204,6 +204,7 @@ export default function Search() {
 
           {filtersOpen && (
             <div className="search-filter-content">
+              <p className="small muted">All guides have current Level 2 or higher language verification.</p>
               <fieldset className="search-filter-group">
                 <legend>Languages</legend>
                 <div className="search-language-options" role="radiogroup" aria-label="Languages">

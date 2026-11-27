@@ -95,9 +95,11 @@ class IntakeService:
         self._clock = clock
         self.live = live
 
-    def start(self, prompt: str, language: ReplyLanguage | None = None) -> dict[str, Any]:
+    def start(
+        self, prompt: str, language: ReplyLanguage | None = None, *, worker_id: int | None = None
+    ) -> dict[str, Any]:
         """Understand the opening prompt and ask only for information still missing."""
-        conversation = IntakeConversation(id=uuid4().hex)
+        conversation = IntakeConversation(id=uuid4().hex, worker_id=worker_id)
         conversation.messages.append(IntakeMessage("user", _answer(prompt)))
         _choose_reply_language(conversation, prompt, language)
         conversation.profile = self._interpreter.extract(
@@ -153,10 +155,7 @@ class IntakeService:
             conversation.placement_answers.append(answer)
         elif conversation.awaiting == "custom_job":
             conversation.profile.custom_job = answer
-        elif (
-            conversation.awaiting == "job"
-            and answer.casefold().rstrip(".!") == "other"
-        ):
+        elif conversation.awaiting == "job" and answer.casefold().rstrip(".!") == "other":
             conversation.profile.job = JobType.OTHER
         else:
             conversation.profile = self._interpreter.extract(
@@ -219,9 +218,7 @@ class IntakeService:
         ]
         for field, known, english in questions:
             if not known:
-                clarifying_job = (
-                    field == "job" and not opening and conversation.awaiting == "job"
-                )
+                clarifying_job = field == "job" and not opening and conversation.awaiting == "job"
                 conversation.awaiting = field
                 copy_key = field
                 if clarifying_job:
@@ -303,13 +300,17 @@ class IntakeService:
             msg = "Work, language, and service area are needed before creating a roadmap."
             raise ValidationError(msg)
         strengths = [f"Work experience: {profile.experience}", profile.local_knowledge]
-        worker = self._repos.workers.add(
-            "Your worker profile",
-            profile.job,
-            profile.areas[0],
-            SupportLanguage.ENGLISH,
-            strengths,
-            job_description=profile.custom_job or None,
+        worker = (
+            self._repos.workers.get(conversation.worker_id)
+            if conversation.worker_id
+            else self._repos.workers.add(
+                "Your worker profile",
+                profile.job,
+                profile.areas[0],
+                SupportLanguage.ENGLISH,
+                strengths,
+                job_description=profile.custom_job or None,
+            )
         )
         self._repos.progress.set_placement(worker.id, profile.language, advice.level)
         items = self._roadmap.build(

@@ -9,7 +9,7 @@ from datetime import date
 
 from skillvoyage.domain.booking import RESPONSE_WINDOW_DAYS, BookingRequest, BookingStatus
 from skillvoyage.domain.models import TargetLanguage
-from skillvoyage.errors import ValidationError
+from skillvoyage.errors import AgentLoopError, LLMError, ValidationError
 from skillvoyage.storage.repositories import Repositories
 
 _MAX_NAME = 60
@@ -40,6 +40,8 @@ class BookingService:
         tourist_name: str,
         language: TargetLanguage,
         message: str,
+        *,
+        tourist_account_id: int | None = None,
     ) -> BookingRequest:
         """A tourist asks a guide for a trip.
 
@@ -56,7 +58,9 @@ class BookingService:
         if not text or len(text) > _MAX_MESSAGE:
             msg = f"Please describe your trip (up to {_MAX_MESSAGE} characters)."
             raise ValidationError(msg)
-        return self._repos.booking_requests.add(worker_id, name, language, text, self._clock())
+        return self._repos.booking_requests.add(
+            worker_id, name, language, text, self._clock(), tourist_account_id
+        )
 
     def get(self, booking_id: int) -> BookingRequest:
         """Read one booking."""
@@ -116,8 +120,11 @@ class BookingService:
         if booking.reviewed:
             msg = "This trip has already been reviewed."
             raise ValidationError(msg)
-        summary = self._review_hook(
-            booking.worker_id, booking.language, rating, comment.strip()[:_MAX_COMMENT]
-        )
-        self._repos.booking_requests.mark_reviewed(booking_id)
-        return summary
+        if not 1 <= rating <= 5:
+            raise ValidationError("Choose a rating between 1 and 5.")
+        text = comment.strip()[:_MAX_COMMENT]
+        self._repos.reviews.add_for_booking(booking_id, rating, text, self._clock())
+        try:
+            return self._review_hook(booking.worker_id, booking.language, rating, text)
+        except (LLMError, AgentLoopError):
+            return "Your review is saved. Your guide can see your feedback."

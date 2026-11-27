@@ -28,9 +28,7 @@ def _progress_counts(items: list[RoadmapItem]) -> tuple[int, int]:
         if item.status is not RoadmapStatus.SKIPPED and item.added_by != "learning_coach"
     ]
     optional_completed = sum(
-        item.status is RoadmapStatus.DONE
-        for item in items
-        if item.added_by == "learning_coach"
+        item.status is RoadmapStatus.DONE for item in items if item.added_by == "learning_coach"
     )
     completed = sum(item.status is RoadmapStatus.DONE for item in required)
     return min(completed + optional_completed, len(required)), len(required)
@@ -103,6 +101,7 @@ class JourneyService:
         """Describe every selectable quest, assessment, and career milestone for the screen."""
         items = self._repos.roadmap.list(worker_id, language)
         active = self._repos.sessions.open_for_worker(worker_id, language)
+        credential = self._repos.badges.highest_active_badge(worker_id, language, self._clock())
         levels: list[dict[str, Any]] = []
         for level in sorted({item.level for item in items}):
             scoped = [item for item in items if item.level == level]
@@ -136,6 +135,9 @@ class JourneyService:
                     "unlocked": reason is None,
                     "lock_reason": reason,
                     "passed": passed,
+                    "admin_approved": bool(
+                        credential and credential.source == "admin" and credential.level >= level
+                    ),
                     "completed": completed,
                     "total": total,
                     "quests": quests,
@@ -163,6 +165,7 @@ class JourneyService:
             "levels": levels,
             "practice": self.practice,
             "path_complete": self._passed(worker_id, language, SpeakingLevel.GUIDE),
+            "verification_source": credential.source if credential else None,
             "badges": [
                 asdict(b)
                 for b in self._repos.badges.list_for_worker(worker_id)

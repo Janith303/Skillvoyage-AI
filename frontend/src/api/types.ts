@@ -72,8 +72,10 @@ export interface RoadmapItem {
 export interface Badge {
   language: Language;
   level: number;
-  score: number;
-  expires: string;
+  score: number | null;
+  expires?: string;
+  expires_on?: string;
+  source?: "exam" | "admin";
 }
 
 export interface WorkerState {
@@ -141,6 +143,7 @@ export interface JourneyLevel {
   unlocked: boolean;
   lock_reason: string | null;
   passed: boolean;
+  admin_approved: boolean;
   completed: number;
   total: number;
   quests: JourneyQuest[];
@@ -164,6 +167,7 @@ export interface CareerJourney {
   levels: JourneyLevel[];
   practice: boolean;
   path_complete: boolean;
+  verification_source?: "exam" | "admin" | null;
   badges: Badge[];
   weak_areas: string[];
   next_step: { quest: string; reason: string; level: number } | null;

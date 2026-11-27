@@ -17,6 +17,7 @@ from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_guide, login_test_tourist
 
 TODAY = date(2026, 11, 22)
 GUIDE = 4  # Ruwan, a seeded driver in Kandy
@@ -47,6 +48,8 @@ def world():
         live=False,
     )
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_guide(client, ctx, worker_id=GUIDE)
+        login_test_tourist(client, ctx)
         yield client, ctx, clock
     db.close()
 
@@ -125,7 +128,7 @@ def test_answers_update_the_guides_reliability_in_the_ranking_data(world):
 
 
 def test_the_full_booking_journey_over_http(world):
-    client, _, _ = world
+    client, ctx, _ = world
     created = client.post(
         "/bookings",
         json={
@@ -139,14 +142,14 @@ def test_the_full_booking_journey_over_http(world):
     booking_id = created.json()["id"]
     assert created.json()["status"] == "requested"
 
-    inbox = client.get(f"/workers/{GUIDE}/bookings").json()
-    assert [b["id"] for b in inbox] == [booking_id]
-
     too_early = client.post(
         "/reviews", json={"booking_id": booking_id, "rating": 5, "comment": "Lovely"}
     )
     assert too_early.status_code == 400
 
+    login_test_guide(client, ctx, worker_id=GUIDE)
+    inbox = client.get(f"/workers/{GUIDE}/bookings").json()
+    assert [b["id"] for b in inbox] == [booking_id]
     accepted = client.post(
         f"/bookings/{booking_id}/respond", json={"worker_id": GUIDE, "accept": True}
     )
@@ -154,6 +157,7 @@ def test_the_full_booking_journey_over_http(world):
     done = client.post(f"/bookings/{booking_id}/complete", json={"worker_id": GUIDE})
     assert done.json()["status"] == "completed"
 
+    login_test_tourist(client, ctx)
     reviewed = client.post(
         "/reviews", json={"booking_id": booking_id, "rating": 5, "comment": "Lovely guide"}
     )

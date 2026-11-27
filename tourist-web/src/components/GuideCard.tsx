@@ -14,7 +14,7 @@ export default function GuideCard({ guide, language }: { guide: SearchResult; la
           <p className="muted capitalize">{guide.job_description || guide.job} · {guide.town}</p>
         </div>
       </div>
-      <VerifiedBadge language={language} level={guide.verified_level} />
+      {guide.verified_level > 0 ? <VerifiedBadge language={language} level={guide.verified_level} source={guide.verification_source} /> : <span className="member-verification">◷ Learning · not yet verified</span>}
       {guide.strengths.length > 0 && (
         <ul className="chips" aria-label="Strengths">
           {guide.strengths.map((strength) => <li key={strength} className="chip">{strength}</li>)}
@@ -23,6 +23,7 @@ export default function GuideCard({ guide, language }: { guide: SearchResult; la
       <p className="status-note">
         {guide.strengths_status === "confirmed" ? "Strengths confirmed by travellers" : "Strengths self-described, not yet confirmed"}
       </p>
+      <p className="guide-rating">{guide.review_count ? `★ ${guide.average_rating} / 5 · ${guide.review_count} reviews` : "No reviews yet"}</p>
       <Link className="btn btn-secondary btn-block" to={`/guides/${guide.worker_id}?language=${language}`}>
         View guide
       </Link>

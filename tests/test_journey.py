@@ -17,6 +17,7 @@ from skillvoyage.services.journey import JourneyService
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_guide
 
 
 @pytest.fixture
@@ -37,6 +38,7 @@ def journey_setup():
     )
     assert state["stage"] == "ready"
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_guide(client, ctx)
         yield client, ctx, intake, state
     db.close()
 
@@ -80,7 +82,7 @@ def test_higher_levels_and_foreign_quests_cannot_be_opened(journey_setup):
             "roadmap_item_id": journey["levels"][0]["quests"][0]["id"],
         },
     )
-    assert result.status_code == 400
+    assert result.status_code == 403
 
 
 def test_assessment_requires_completed_quests_and_timing(journey_setup):
@@ -232,6 +234,7 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
     _, ctx, intake, state = journey_setup
     intake.live = True  # Scripted grading exercises the real certification path without a provider.
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_guide(client, ctx)
         for level in (1, 2, 3):
             for item in ctx.repos.roadmap.list(state["worker_id"], TargetLanguage.GERMAN):
                 if int(item.level) == level:
@@ -291,9 +294,10 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
 def test_guided_quests_include_meanings_in_the_workers_selected_language(
     journey_setup, name, language, greeting, english_meaning, sinhala_meaning, pronunciation
 ):
-    client, _, intake, _ = journey_setup
+    client, _, intake, original = journey_setup
     state = intake.start(
         f"I am a driver for 8 years in Kandy. I know the local routes well. No {name} yet.",
+        worker_id=original["worker_id"],
     )
     response = client.post(
         "/sessions",

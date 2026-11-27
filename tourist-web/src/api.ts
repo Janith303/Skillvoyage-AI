@@ -17,8 +17,9 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
+    credentials: "include",
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", "X-SkillVoyage-Request": "1", ...init?.headers },
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
@@ -36,9 +37,9 @@ const post = <T>(path: string, body: unknown) =>
 export const api = {
   guides: () => request<Guide[]>("/workers"),
 
-  search: (language: Language, town?: string) =>
+  search: (language: Language, town?: string, verifiedOnly = true) =>
     request<SearchResult[]>(
-      `/search?language=${language}${town ? `&town=${encodeURIComponent(town)}` : ""}`,
+      `/search?language=${language}&verified_only=${verifiedOnly}${town ? `&town=${encodeURIComponent(town)}` : ""}`,
     ),
 
   guideState: (id: number, language: Language) =>
@@ -48,6 +49,7 @@ export const api = {
     post<Booking>("/bookings", body),
 
   booking: (id: number) => request<Booking>(`/bookings/${id}`),
+  myBookings: () => request<Booking[]>("/account/bookings"),
 
   guideInbox: (workerId: number) => request<Booking[]>(`/workers/${workerId}/bookings`),
 

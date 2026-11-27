@@ -13,7 +13,8 @@ npm run dev        # http://localhost:5173
 npm run build      # type-check and production build
 ```
 
-The app calls the backend at `http://localhost:8000` by default. To change that, copy `.env.example` to `.env.local` and edit `VITE_API_URL`.
+The app calls `/api` through Vite's proxy by default. To use a separate API origin, set
+`VITE_API_URL` in `.env.local` and allow that frontend origin in `WEB_ALLOWED_ORIGINS`.
 
 Start the conversational API in a second terminal from the repository root:
 
@@ -44,7 +45,10 @@ Learning quests can play the AI customer's lines with gTTS and accept microphone
 - **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker, guide, or another tourism professional. Learns a language, proves it with an exam and gets a badge.
 - **Tourist:** a German, Russian or Chinese visitor. Finds a verified local who speaks their language, and leaves a review.
 
-Workers and tourists have no login yet. The demo picks a worker from a list.
+Workers sign in with a guide account shared with the tourist site. `/profile` resumes the saved
+learning journey and displays active language badges. Profile names and biographies are shared;
+private contact details stay on the account. See [../docs/ACCOUNTS.md](../docs/ACCOUNTS.md) for
+roles, existing-guide migration and admin setup. Use `VITE_TOURIST_URL` for deployed cross-site links.
 
 ---
 
