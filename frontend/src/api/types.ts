@@ -100,6 +100,8 @@ export interface IntakeConversation {
   stage: "discovery" | "placement" | "ready";
   awaiting: string;
   mode: "live" | "guided";
+  voice_input_enabled: boolean;
+  voice_output_enabled: boolean;
   messages: { role: "user" | "assistant"; text: string }[];
   worker_id: number | null;
   profile: {

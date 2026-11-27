@@ -109,13 +109,16 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
     transcribed: list[tuple[bytes, str | None, str]] = []
     spoken: list[tuple[str, str]] = []
     replies: list[tuple[int, str, float | None, str | None]] = []
+    chinese_prompt = "你好！你叫什么名字？你来自哪里？"  # noqa: RUF001
+    chinese_reply = "你好，我来自康提。"  # noqa: RUF001
 
     class FakeSTT:
         name = "test-stt"
 
         def transcribe(self, clip, language=None):
             transcribed.append((clip.data, language, clip.format))
-            return Transcript("Guten Tag", self.name)
+            text = chinese_reply if language == "zh" else "Guten Tag"
+            return Transcript(text, self.name)
 
     class FakeTTS:
         def synthesize(self, text, language):
@@ -171,4 +174,41 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         assert audio.headers["content-type"] == "audio/mpeg"
         assert audio.content == b"test-mp3"
         assert spoken == [("Guten Tag!", "de")]
+
+        placement = intake.start(
+            "I'm a tuk tuk driver and I need to learn Chinese for my Chinese customers."
+        )
+        placement = intake.reply(placement["id"], "8 years", placement["revision"])
+        placement = intake.reply(
+            placement["id"],
+            "I know Kandy well, including the temple and station routes.",
+            placement["revision"],
+        )
+        placement = intake.reply(
+            placement["id"], "I know a few phrases.", placement["revision"]
+        )
+        assert placement["stage"] == "placement"
+        loaded = test_client.get(f"/onboarding/{placement['id']}").json()
+        assert loaded["voice_input_enabled"]
+        assert loaded["voice_output_enabled"]
+
+        prompt_audio = test_client.get(
+            f"/onboarding/{placement['id']}/prompt-audio",
+            params={"revision": placement["revision"]},
+        )
+        assert prompt_audio.status_code == 200
+        assert spoken[-1] == (chinese_prompt, "zh")
+
+        placement_voice = test_client.post(
+            f"/onboarding/{placement['id']}/voice-answers",
+            params={"revision": placement["revision"], "ui_language": "si"},
+            content=b"placement recording",
+            headers={"content-type": "audio/wav"},
+        )
+        assert placement_voice.status_code == 200
+        assert placement_voice.json()["transcript"] == chinese_reply
+        assert transcribed[-1] == (b"placement recording", "zh", "wav")
+        assert (
+            placement_voice.json()["conversation"]["messages"][-2]["text"] == chinese_reply
+        )
     db.close()

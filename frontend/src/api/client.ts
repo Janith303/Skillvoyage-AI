@@ -60,6 +60,23 @@ export const api = {
       method: "POST", body: JSON.stringify({ text, revision, language }),
     }),
 
+  answerOnboardingVoice: (
+    id: string,
+    audio: Blob,
+    revision: number,
+    uiLanguage: "en" | "si",
+  ) => request<{ transcript: string; conversation: IntakeConversation }>(
+    `/onboarding/${encodeURIComponent(id)}/voice-answers?revision=${revision}&ui_language=${uiLanguage}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": audio.type.split(";")[0] || "audio/wav" },
+      body: audio,
+    },
+  ),
+
+  onboardingPromptAudioUrl: (id: string, revision: number) =>
+    `${BASE_URL}/onboarding/${encodeURIComponent(id)}/prompt-audio?revision=${revision}`,
+
   listWorkers: () => request<Worker[]>("/workers"),
 
   workerState: (workerId: number, language: Language) =>

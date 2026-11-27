@@ -6,7 +6,7 @@ from dataclasses import asdict, replace
 from threading import RLock
 from typing import Any, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
@@ -199,6 +199,13 @@ def create_api(
     )
     lock = RLock()
 
+    def with_audio_capabilities(state: dict[str, Any]) -> dict[str, Any]:
+        return {
+            **state,
+            "voice_input_enabled": stt is not None,
+            "voice_output_enabled": tts is not None,
+        }
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
@@ -234,19 +241,102 @@ def create_api(
     def start(body: OpeningPrompt) -> dict[str, Any]:
         """Extract the opening intent and start worker discovery."""
         with lock:
-            return service.start(body.prompt, body.language)
+            return with_audio_capabilities(service.start(body.prompt, body.language))
 
     @app.get("/onboarding/{conversation_id}")
     def resume(conversation_id: str) -> dict[str, Any]:
         """Resume profile discovery and its saved roadmap."""
         with lock:
-            return service.get(conversation_id)
+            return with_audio_capabilities(service.get(conversation_id))
 
     @app.post("/onboarding/{conversation_id}/answers")
     def answer(conversation_id: str, body: InterviewAnswer) -> dict[str, Any]:
         """Continue discovery or the provisional knowledge check."""
         with lock:
-            return service.reply(conversation_id, body.text, body.revision, body.language)
+            return with_audio_capabilities(
+                service.reply(conversation_id, body.text, body.revision, body.language)
+            )
+
+    @app.get("/onboarding/{conversation_id}/prompt-audio")
+    def onboarding_prompt_audio(conversation_id: str, revision: int = Query(ge=0)) -> Response:
+        """Speak the current placement question in its target language."""
+        speaker = tts
+        if speaker is None:
+            raise ConfigurationError("Speech playback is not configured.")
+        with lock:
+            state = service.get(conversation_id)
+            if state["stage"] != "placement" or state["awaiting"] != "placement":
+                raise ValidationError("There is no active placement question to play.")
+            if state["revision"] != revision:
+                raise ValidationError("This placement question has changed. Reload the page.")
+            language = state["profile"]["language"]
+            if language is None:
+                raise ValidationError("This placement question has no target language.")
+            latest = state["messages"][-1]
+            if latest["role"] != "assistant":
+                raise ValidationError("There is no active placement question to play.")
+            text = latest["text"].rsplit("\n\n", 1)[-1].strip()
+            clip = speaker.synthesize(text, TargetLanguage(language).value)
+            return Response(
+                content=clip.data,
+                media_type=clip.mime_type,
+                headers={"Cache-Control": "no-store"},
+            )
+
+    @app.post("/onboarding/{conversation_id}/voice-answers")
+    async def onboarding_voice_answer(
+        conversation_id: str,
+        request: Request,
+        revision: int = Query(ge=0),
+        ui_language: Literal["en", "si"] = "en",
+    ) -> dict[str, Any]:
+        """Transcribe a spoken placement answer and continue the existing intake flow."""
+        transcriber = stt
+        if transcriber is None:
+            raise ConfigurationError(
+                "Voice answers need a configured Gemini or Groq speech-to-text provider."
+            )
+        media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        audio_format = _AUDIO_FORMATS.get(media_type)
+        if audio_format is None:
+            raise ValidationError("Use a WebM, Ogg, WAV, or MP3 voice recording.")
+        audio_data = await request.body()
+        if not audio_data:
+            raise ValidationError("The voice recording is empty.")
+        if len(audio_data) > _MAX_AUDIO_BYTES:
+            raise ValidationError("Voice recordings must be 10 MB or smaller.")
+
+        def transcribe_and_reply() -> dict[str, Any]:
+            with lock:
+                state = service.get(conversation_id)
+                if state["stage"] != "placement" or state["awaiting"] != "placement":
+                    raise ValidationError("Voice answers are currently available during placement.")
+                language = state["profile"]["language"]
+                if language is None:
+                    raise ValidationError("Choose a target language before answering by voice.")
+                transcript = transcriber.transcribe(
+                    AudioClip(audio_data, audio_format),
+                    TargetLanguage(language).value,
+                )
+                text = transcript.text.strip()
+                if not text:
+                    raise ValidationError(
+                        "No speech was recognized. Try recording again or type your answer."
+                    )
+                if len(text) > 4000:
+                    raise ValidationError("The recognized answer is too long. Please try again.")
+                conversation = service.reply(
+                    conversation_id,
+                    text,
+                    revision,
+                    ui_language,
+                )
+                return {
+                    "transcript": text,
+                    "conversation": with_audio_capabilities(conversation),
+                }
+
+        return await run_in_threadpool(transcribe_and_reply)
 
     def ready_worker(conversation_id: str) -> tuple[dict[str, Any], int, TargetLanguage]:
         state = service.get(conversation_id)
