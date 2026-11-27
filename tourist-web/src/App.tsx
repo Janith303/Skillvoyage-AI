@@ -8,7 +8,6 @@ import Search from "./pages/Search";
 import Guide from "./pages/Guide";
 import RouteList from "./pages/Routes";
 import ProfilePage, { BookingsPage, GuideDashboard } from "./pages/Account";
-import Admin from "./pages/Admin";
 
 /** The tourist site: find a verified guide, request a trip, review it after it is completed. */
 export default function App() {
@@ -45,7 +44,7 @@ export default function App() {
           </nav>
           <div className="header-cta">
             {!loading && !user && <><NavLink to="/login?role=guide" className="guide-login-link">Guide sign in</NavLink><NavLink to="/login" className="btn btn-secondary">Sign in</NavLink><NavLink to="/signup" className="btn btn-primary">Create account</NavLink></>}
-            {user && <>{user.role !== "tourist" && <NavLink to={user.role === "admin" ? "/admin" : "/guide-dashboard"} className="guide-login-link">{user.role === "admin" ? "Dashboard" : "Guide dashboard"}</NavLink>}<NavLink to="/profile" className="header-profile"><span>{user.name[0]?.toUpperCase()}</span><span>{user.name.split(" ")[0]}</span></NavLink></>}
+            {user && <>{user.role !== "tourist" && <NavLink to={"/guide-dashboard"} className="guide-login-link">Guide dashboard</NavLink>}<NavLink to="/profile" className="header-profile"><span>{user.name[0]?.toUpperCase()}</span><span>{user.name.split(" ")[0]}</span></NavLink></>}
           </div>
         </div>
       </header>
@@ -62,7 +61,7 @@ export default function App() {
           <Route path="/trips" element={<RequireAccount role="tourist"><BookingsPage /></RequireAccount>} />
           <Route path="/guide-dashboard" element={<RequireAccount role="guide"><GuideDashboard /></RequireAccount>} />
           <Route path="/guide-inbox" element={<Navigate to="/guide-dashboard" replace />} />
-          <Route path="/admin" element={<RequireAccount role="admin"><Admin /></RequireAccount>} />
+          <Route path="/admin/*" element={<AdminConsoleRedirect />} />
           <Route path="*" element={<p className="muted">This page doesn't exist.</p>} />
         </Routes>
       </main>
@@ -77,4 +76,10 @@ export default function App() {
       <Assistant />
     </div>
   );
+}
+
+function AdminConsoleRedirect() {
+  const url = import.meta.env.VITE_ADMIN_URL ?? `${window.location.protocol}//${window.location.hostname}:5175`;
+  useEffect(() => { window.location.assign(url); }, [url]);
+  return <p>Opening the separate <a href={url}>administrator console</a>…</p>;
 }

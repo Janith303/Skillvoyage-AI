@@ -34,7 +34,6 @@ export default function Search() {
   const [selectedJobTypes, setSelectedJobTypes] = useState<string[]>([]);
   const [sortBy, setSortBy] = useState<SortOption>("match");
   const [filtersOpen, setFiltersOpen] = useState(true);
-  const [verifiedOnly, setVerifiedOnly] = useState(true);
 
   useEffect(() => {
     setDraftLanguage(language);
@@ -47,8 +46,8 @@ export default function Search() {
     setAvailableGuides(null);
     setResults(null);
 
-    const allGuidesRequest = api.search(language, undefined, verifiedOnly);
-    const matchingGuidesRequest = town ? api.search(language, town, verifiedOnly) : allGuidesRequest;
+    const allGuidesRequest = api.search(language, undefined, true);
+    const matchingGuidesRequest = town ? api.search(language, town, true) : allGuidesRequest;
     Promise.all([allGuidesRequest, matchingGuidesRequest])
       .then(([allGuides, matchingGuides]) => {
         if (current) {
@@ -65,7 +64,7 @@ export default function Search() {
     return () => {
       current = false;
     };
-  }, [language, town, verifiedOnly]);
+  }, [language, town]);
 
   const townOptions = Array.from(
     new Set((availableGuides ?? []).map((guide) => guide.town.trim()).filter(Boolean)),
@@ -115,7 +114,6 @@ export default function Search() {
   function clearFilters() {
     setSelectedJobTypes([]);
     setSortBy("match");
-    setVerifiedOnly(true);
     setDraftLanguage("de");
     setDraftTown("");
     setParams(new URLSearchParams({ language: "de" }));
@@ -206,7 +204,7 @@ export default function Search() {
 
           {filtersOpen && (
             <div className="search-filter-content">
-              <label className="search-job-option verified-filter"><input type="checkbox" checked={verifiedOnly} onChange={event => setVerifiedOnly(event.target.checked)} /><span>Verified guides only</span></label>
+              <p className="small muted">All guides have current Level 2 or higher language verification.</p>
               <fieldset className="search-filter-group">
                 <legend>Languages</legend>
                 <div className="search-language-options" role="radiogroup" aria-label="Languages">

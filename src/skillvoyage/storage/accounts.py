@@ -31,14 +31,18 @@ class AccountRepository:
 
     def get(self, account_id: int) -> Account:
         """Read an identity without exposing its password hash."""
-        row = self._db.query_one("SELECT * FROM accounts WHERE id = ?", (account_id,))
+        row = self._db.query_one(
+            "SELECT * FROM accounts WHERE id = ? AND role IN ('tourist', 'guide')", (account_id,)
+        )
         if row is None:
             raise NotFoundError("Account not found.")
         return self._account(row)
 
     def credentials(self, email: str) -> tuple[Account, str] | None:
         """Look up normalized credentials for the authentication service only."""
-        row = self._db.query_one("SELECT * FROM accounts WHERE email = ?", (email,))
+        row = self._db.query_one(
+            "SELECT * FROM accounts WHERE email = ? AND role IN ('tourist', 'guide')", (email,)
+        )
         return (self._account(row), row["password_hash"]) if row else None
 
     def create(self, email: str, name: str, role: AccountRole, password_hash: str) -> Account:
@@ -58,7 +62,9 @@ class AccountRepository:
         """List accounts for an administrator."""
         return [
             self._account(row)
-            for row in self._db.query_all("SELECT * FROM accounts ORDER BY id DESC")
+            for row in self._db.query_all(
+                "SELECT * FROM accounts WHERE role IN ('tourist', 'guide') ORDER BY id DESC"
+            )
         ]
 
     def profile(self, account_id: int, name: str, phone: str, country: str, bio: str) -> Account:
@@ -87,6 +93,13 @@ class AccountRepository:
                 )
                 conn.execute("UPDATE workers SET name = ? WHERE id = ?", (account.name, worker_id))
                 conn.execute(
+                    "UPDATE worker_intakes SET state = json_set(state, '$.worker_id', ?) "
+                    "WHERE id IN (SELECT conversation_id FROM account_intakes "
+                    "WHERE account_id = ?) "
+                    "AND json_extract(state, '$.worker_id') IS NULL",
+                    (worker_id, account_id),
+                )
+                conn.execute(
                     "INSERT INTO account_intakes (conversation_id, account_id) "
                     "SELECT i.id, ? FROM worker_intakes i "
                     "WHERE json_extract(i.state, '$.worker_id') = ? "
@@ -107,12 +120,30 @@ class AccountRepository:
             self._db.execute("DELETE FROM account_sessions WHERE account_id = ?", (account_id,))
         return self.get(account_id)
 
+    def delete_empty_registration(self, email: str) -> bool:
+        """Remove one unlinked registration only when it owns no saved or booked data."""
+        with self._db.transaction() as conn:
+            row = conn.execute(
+                "SELECT id FROM accounts WHERE email = ? COLLATE NOCASE "
+                "AND worker_id IS NULL AND NOT EXISTS "
+                "(SELECT 1 FROM account_intakes WHERE account_id = accounts.id) "
+                "AND NOT EXISTS "
+                "(SELECT 1 FROM booking_requests WHERE tourist_account_id = accounts.id)",
+                (email,),
+            ).fetchone()
+            if row is None:
+                return False
+            conn.execute("DELETE FROM account_sessions WHERE account_id = ?", (row["id"],))
+            conn.execute("DELETE FROM accounts WHERE id = ?", (row["id"],))
+            return True
+
     def public_worker(self, worker_id: int) -> bool:
-        """Legacy demonstration workers remain visible; linked guides control visibility."""
+        """Only an enabled and listed registered guide can have a public profile."""
         row = self._db.query_one(
-            "SELECT enabled, listed FROM accounts WHERE worker_id = ?", (worker_id,)
+            "SELECT enabled, listed FROM accounts WHERE worker_id = ? AND role = 'guide'",
+            (worker_id,),
         )
-        return row is None or bool(row["enabled"] and row["listed"])
+        return bool(row and row["enabled"] and row["listed"])
 
     def public_bio(self, worker_id: int) -> str:
         """Expose only a guide's public biography, never contact or login details."""
@@ -130,7 +161,8 @@ class AccountRepository:
         """Resolve a nonexpired session belonging to an active account."""
         row = self._db.query_one(
             "SELECT a.* FROM accounts a JOIN account_sessions s ON s.account_id = a.id "
-            "WHERE s.token_hash = ? AND s.expires_at > ? AND a.enabled = 1",
+            "WHERE s.token_hash = ? AND s.expires_at > ? AND a.enabled = 1 "
+            "AND a.role IN ('tourist', 'guide')",
             (digest, now),
         )
         return self._account(row) if row else None

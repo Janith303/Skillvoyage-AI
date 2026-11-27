@@ -6,6 +6,28 @@ from contextlib import contextmanager
 from typing import Any
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS administrators (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS administrator_sessions (
+    token_hash TEXT PRIMARY KEY,
+    admin_id INTEGER NOT NULL REFERENCES administrators(id),
+    expires_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS guide_admin_events (
+    id INTEGER PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES workers(id),
+    language TEXT NOT NULL,
+    administrator_id INTEGER NOT NULL REFERENCES administrators(id),
+    previous_level INTEGER,
+    new_level INTEGER,
+    reason TEXT NOT NULL,
+    created_on TEXT NOT NULL,
+    expires_on TEXT
+);
 CREATE TABLE IF NOT EXISTS accounts (
     id INTEGER PRIMARY KEY,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -99,6 +121,7 @@ CREATE TABLE IF NOT EXISTS next_steps (
 CREATE TABLE IF NOT EXISTS reviews (
     id INTEGER PRIMARY KEY,
     worker_id INTEGER NOT NULL REFERENCES workers(id),
+    booking_id INTEGER UNIQUE REFERENCES booking_requests(id),
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment TEXT NOT NULL DEFAULT '',
     created_on TEXT NOT NULL
@@ -192,6 +215,12 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        # Preserve old audit actors, but retire their customer-account sign-in permanently.
+        self._conn.execute("UPDATE accounts SET enabled = 0 WHERE role = 'admin'")
+        self._conn.execute(
+            "DELETE FROM account_sessions WHERE account_id IN "
+            "(SELECT id FROM accounts WHERE role = 'admin')"
+        )
         badge_columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(badges)")}
         if "source" not in badge_columns:
             self._conn.execute("ALTER TABLE badges ADD COLUMN source TEXT NOT NULL DEFAULT 'exam'")
@@ -205,6 +234,14 @@ class Database:
                 "ALTER TABLE booking_requests ADD COLUMN "
                 "tourist_account_id INTEGER REFERENCES accounts(id)"
             )
+        review_columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(reviews)")}
+        if "booking_id" not in review_columns:
+            self._conn.execute(
+                "ALTER TABLE reviews ADD COLUMN booking_id INTEGER REFERENCES booking_requests(id)"
+            )
+        self._conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS review_booking ON reviews(booking_id)"
+        )
         self._conn.execute(
             "CREATE INDEX IF NOT EXISTS booking_tourist ON booking_requests(tourist_account_id)"
         )

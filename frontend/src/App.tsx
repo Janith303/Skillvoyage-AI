@@ -18,7 +18,7 @@ export default function App() {
         <Route path="/" element={<RoleChoice />} />
         <Route path="/login" element={<main id="main-content" className="content-page"><AuthPage site="worker" /></main>} />
         <Route path="/signup" element={<main id="main-content" className="content-page"><AuthPage site="worker" /></main>} />
-        <Route path="/profile" element={<RequireAccount><AccountProfilePage /></RequireAccount>} />
+        <Route path="/profile" element={<RequireAccount role="guide"><AccountProfilePage /></RequireAccount>} />
         <Route path="/worker" element={<RequireAccount role="guide"><WorkerHome /></RequireAccount>} />
         <Route path="/worker/session/:sessionId" element={<RequireAccount role="guide"><SessionView /></RequireAccount>} />
         <Route path="/tourist" element={<TouristSearch />} />

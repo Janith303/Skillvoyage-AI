@@ -19,7 +19,7 @@ from skillvoyage.storage import Database
 from skillvoyage.storage.database import SCHEMA
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
-from skillvoyage.web.accounts import COOKIE_NAME
+from skillvoyage.web.accounts import ADMIN_COOKIE_NAME, COOKIE_NAME
 from skillvoyage.web.api import create_api
 from tests.http_helpers import TEST_PASSWORD
 
@@ -61,28 +61,17 @@ def signup(client, email, role="tourist", name="Test Traveller"):
 
 
 def admin(client, ctx):
-    user = AccountService(ctx.repos.accounts).register(
-        "admin@example.test", "Test Admin", TEST_PASSWORD, "admin"
-    )
     client.headers.update(HEADERS)
-    assert (
-        client.post(
-            "/auth/login",
-            json={
-                "email": user.email,
-                "password": TEST_PASSWORD,
-            },
-        ).status_code
-        == 200
-    )
-    return user
+    response = client.post("/admin/auth/login", json={"username": "admin", "password": "admin123"})
+    assert response.status_code == 200, response.text
+    return ctx.repos.administrators.credentials("admin")[0]
 
 
 def test_anonymous_visitors_can_browse_but_cannot_read_private_data(world):
     app, _, _ = world
     with TestClient(app, headers=HEADERS) as client:
         assert client.get("/search?language=de").status_code == 200
-        assert client.get("/workers/4/state").status_code == 200
+        assert client.get("/workers/4/state").status_code == 404
         for path in (
             "/account",
             "/account/bookings",
@@ -107,7 +96,8 @@ def test_signup_hashes_credentials_and_blocks_admin_signup(world):
         assert (
             "HttpOnly"
             in client.post(
-                "/auth/login", json={"email": user["email"], "password": TEST_PASSWORD}
+                "/auth/login",
+                json={"email": user["email"], "password": TEST_PASSWORD, "role": user["role"]},
             ).headers["set-cookie"]
         )
         stored = ctx.repos.accounts.credentials(user["email"])
@@ -259,8 +249,7 @@ def test_guide_learning_links_to_one_identity_and_keeps_ownership(world):
         search = guide.get("/search?language=de").json()
         assert state["worker_id"] not in [item["worker_id"] for item in search]
         all_guides = guide.get("/search?language=de&verified_only=false").json()
-        listing = next(item for item in all_guides if item["worker_id"] == state["worker_id"])
-        assert listing["verified_level"] == 0
+        assert state["worker_id"] not in [item["worker_id"] for item in all_guides]
         assert (
             guide.post(
                 "/account/profile",
@@ -268,11 +257,10 @@ def test_guide_learning_links_to_one_identity_and_keeps_ownership(world):
             ).status_code
             == 200
         )
-        public = guide.get(f"/workers/{state['worker_id']}/state").json()
-        assert public["worker"]["name"] == "Updated Guide"
-        assert public["bio"] == "Kandy local"
-        assert "private" not in str(public)
-        assert public["roadmap"] == []
+        assert guide.get(f"/workers/{state['worker_id']}/state").status_code == 404
+        private = guide.get("/account").json()
+        assert private["worker"]["name"] == "Updated Guide"
+        assert private["user"]["bio"] == "Kandy local"
         assert ctx.repos.workers.get(state["worker_id"]).name == "Updated Guide"
 
 
@@ -301,7 +289,8 @@ def test_admin_controls_visibility_and_revokes_suspended_sessions(world):
         assert guide.get("/account").status_code == 401
         assert (
             guide.post(
-                "/auth/login", json={"email": user["email"], "password": TEST_PASSWORD}
+                "/auth/login",
+                json={"email": user["email"], "password": TEST_PASSWORD, "role": user["role"]},
             ).status_code
             == 401
         )
@@ -313,7 +302,8 @@ def test_admin_controls_visibility_and_revokes_suspended_sessions(world):
         )
         assert (
             guide.post(
-                "/auth/login", json={"email": user["email"], "password": TEST_PASSWORD}
+                "/auth/login",
+                json={"email": user["email"], "password": TEST_PASSWORD, "role": user["role"]},
             ).status_code
             == 200
         )
@@ -329,7 +319,7 @@ def test_expired_badges_are_not_public_verification_or_bookable(world):
     )
     with TestClient(app) as client:
         signup(client, "tourist@example.test")
-        assert client.get("/workers/1/state").json()["badges"] == []
+        assert client.get("/workers/1/state").status_code == 404
         assert (
             client.post(
                 "/bookings",
@@ -495,6 +485,10 @@ def test_admin_verification_updates_search_bookings_and_learning_without_fake_ex
     app, ctx, _ = world
     ctx.roadmap.build(1, TargetLanguage.GERMAN, SpeakingLevel.WELCOME, "Existing learning", "test")
     roadmap_before = ctx.repos.roadmap.list(1, TargetLanguage.GERMAN)
+    account = AccountService(ctx.repos.accounts).register(
+        "approved-guide@example.test", "Nimal", TEST_PASSWORD, "guide"
+    )
+    ctx.repos.accounts.link_worker(account.id, 1)
     with TestClient(app) as owner, TestClient(app) as traveller:
         actor = admin(owner, ctx)
         signup(traveller, "book-admin-approved@example.test")
@@ -513,7 +507,7 @@ def test_admin_verification_updates_search_bookings_and_learning_without_fake_ex
         assert badge["level"] == 3
         assert badge["source"] == "admin"
         assert badge["score"] is None
-        assert data["history"][0]["admin_account_id"] == actor.id
+        assert data["history"][0]["administrator_id"] == actor.id
         assert data["history"][0]["new_level"] == 3
         listing = next(
             item for item in owner.get("/search?language=de").json() if item["worker_id"] == 1
@@ -563,7 +557,7 @@ def test_admin_can_lower_then_revoke_levels_without_erasing_original_credentials
             assert response.status_code == 200, response.text
             assert ctx.repos.badges.highest_active_level(4, TargetLanguage.GERMAN, TODAY) == level
             assert ctx.repos.progress.get(4, TargetLanguage.GERMAN).verified_level == level
-        assert owner.get("/workers/4/state").json()["badges"] == []
+        assert owner.get("/workers/4/state").status_code == 404
         assert 4 not in [item["worker_id"] for item in owner.get("/search?language=de").json()]
         original = [b for b in ctx.repos.badges.list_for_worker(4) if b.source == "exam"]
         assert len(original) == 1
@@ -633,6 +627,131 @@ def test_admin_changes_are_language_scoped_and_validated(world):
             == 404
         )
         service = GuideAdministration(ctx.repos, ctx.clock)
-        ctx.repos.accounts.set_access(actor.id, enabled=False, listed=True)
+        ctx.repos.administrators.set_enabled(actor.id, False)
         with pytest.raises(AuthorizationError):
             service.adjust(actor, 4, TargetLanguage.GERMAN, SpeakingLevel.GUIDE, "Denied")
+
+
+def test_console_operator_is_not_a_normal_account(world):
+    app, ctx, _ = world
+    with TestClient(app, headers=HEADERS) as client:
+        invalid = client.post("/admin/auth/login", json={"username": "admin", "password": "wrong"})
+        assert invalid.status_code == 401
+        actor = admin(client, ctx)
+        assert actor.username == "admin"
+        assert client.get("/admin/auth/me").json()["administrator"]["username"] == "admin"
+        assert client.get("/auth/me").json()["user"] is None
+        assert client.get("/account").status_code == 401
+        assert client.post("/onboarding", json={"prompt": "driver"}).status_code == 401
+        assert ctx.repos.accounts.list_all() == []
+        assert client.get("/admin/accounts").json() == []
+        assert client.get("/admin/overview").json()["accounts"] == 0
+        assert client.get("/admin/overview").json()["workers"] == 6
+        assert client.cookies.get(ADMIN_COOKIE_NAME)
+        assert client.cookies.get(COOKIE_NAME) is None
+        assert (
+            client.post("/auth/login", json={"email": "admin", "password": "admin123"}).status_code
+            == 401
+        )
+
+
+def test_admin_and_customer_sessions_do_not_replace_or_log_out_each_other(world):
+    app, ctx, _ = world
+    with TestClient(app) as client:
+        user = signup(client, "separate-session@example.test")
+        normal_cookie = client.cookies.get(COOKIE_NAME)
+        admin(client, ctx)
+        assert client.cookies.get(COOKIE_NAME) == normal_cookie
+        assert client.get("/auth/me").json()["user"]["id"] == user["id"]
+        assert client.post("/auth/logout").status_code == 200
+        assert client.get("/auth/me").json()["user"] is None
+        assert client.get("/admin/overview").status_code == 200
+        assert (
+            client.post(
+                "/auth/login",
+                json={"email": user["email"], "password": TEST_PASSWORD, "role": user["role"]},
+            ).status_code
+            == 200
+        )
+        assert client.post("/admin/auth/logout").status_code == 200
+        assert client.get("/admin/auth/me").json()["administrator"] is None
+        assert client.get("/account").json()["user"]["id"] == user["id"]
+        assert client.get("/admin/overview").status_code == 403
+
+
+def test_admin_can_manage_profiles_and_inspect_learning_across_the_platform(world):
+    app, ctx, _ = world
+    ctx.roadmap.build(1, TargetLanguage.GERMAN, SpeakingLevel.WELCOME, "Learning", "test")
+    session = ctx.sessions.start_quest(1, TargetLanguage.GERMAN)
+    ctx.sessions.add_agent_turn(session.id, "Guten Tag!")
+    with TestClient(app) as owner, TestClient(app) as guide:
+        user = signup(guide, "profile-management@example.test", "guide", "Nimal")
+        operator = admin(owner, ctx)
+        # Numeric IDs can overlap, because these are intentionally separate identity tables.
+        assert operator.id == user["id"]
+        assert (
+            owner.post(f"/admin/accounts/{user['id']}/worker", json={"worker_id": 1}).status_code
+            == 200
+        )
+        assert (
+            owner.post(
+                f"/admin/accounts/{user['id']}/profile",
+                json={
+                    "name": "Updated Nimal",
+                    "phone": "private-contact",
+                    "country": "Sri Lanka",
+                    "bio": "Kandy local",
+                },
+            ).status_code
+            == 200
+        )
+        assert guide.get("/account").json()["user"]["name"] == "Updated Nimal"
+        assert ctx.repos.workers.get(1).name == "Updated Nimal"
+        assert owner.get("/admin/sessions").json()[0]["id"] == session.id
+        details = owner.get(f"/admin/sessions/{session.id}").json()
+        assert details["turns"][0]["text"] == "Guten Tag!"
+        assert owner.get("/admin/reviews").status_code == 200
+        assert guide.get("/admin/sessions").status_code == 403
+        assert owner.get(f"/sessions/{session.id}").status_code == 401
+        assert (
+            owner.post(
+                f"/admin/accounts/{user['id']}/access", json={"enabled": False, "listed": False}
+            ).status_code
+            == 200
+        )
+        assert owner.get("/admin/overview").status_code == 200
+        assert guide.get("/account").status_code == 401
+
+
+def test_legacy_admin_accounts_are_retired_without_losing_audit_history(tmp_path):
+    path = str(tmp_path / "legacy-admin.db")
+    db = Database(path)
+    ctx = AppContext.create(StubLLM(), db, clock=lambda: TODAY)
+    seed_demo_data(ctx.repos, TODAY)
+    db.execute(
+        "INSERT INTO accounts (id, email, name, password_hash, role) "
+        "VALUES (100, 'old-admin@example.test', 'Previous Admin', 'retired', 'admin')"
+    )
+    db.execute(
+        "INSERT INTO account_sessions (token_hash, account_id, expires_at) "
+        "VALUES ('old', 100, 9999999999)"
+    )
+    db.execute(
+        "INSERT INTO guide_verification_events "
+        "(worker_id, language, admin_account_id, new_level, reason, created_on) "
+        "VALUES (1, 'de', 100, 2, 'Historical approval', '2026-01-01')"
+    )
+    db.close()
+    migrated = Database(path)
+    try:
+        repos = AppContext.create(StubLLM(), migrated).repos
+        assert repos.accounts.list_all() == []
+        assert repos.accounts.credentials("old-admin@example.test") is None
+        legacy = migrated.query_one("SELECT enabled FROM accounts WHERE id = 100")
+        assert legacy["enabled"] == 0
+        assert migrated.query_one("SELECT * FROM account_sessions WHERE account_id = 100") is None
+        history = repos.badges.admin_history(1)
+        assert history[0]["admin_name"] == "Previous Admin"
+        assert history[0]["reason"] == "Historical approval"
+    finally:
+        migrated.close()

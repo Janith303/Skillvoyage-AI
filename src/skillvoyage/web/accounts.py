@@ -15,8 +15,8 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from skillvoyage.agents import AppContext
 from skillvoyage.config import WebSettings
-from skillvoyage.domain.accounts import Account
-from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
+from skillvoyage.domain.accounts import Account, Administrator
+from skillvoyage.domain.models import JobType, SpeakingLevel, TargetLanguage
 from skillvoyage.errors import (
     AuthenticationError,
     AuthorizationError,
@@ -25,10 +25,13 @@ from skillvoyage.errors import (
     ValidationError,
 )
 from skillvoyage.services.accounts import SESSION_SECONDS, AccountService
+from skillvoyage.services.admin_auth import ADMIN_SESSION_SECONDS, AdminAuthentication
+from skillvoyage.services.directory import GuideDirectory
 from skillvoyage.services.guide_admin import GuideAdministration
 from skillvoyage.services.intake import IntakeService
 
 COOKIE_NAME = "skillvoyage_session"
+ADMIN_COOKIE_NAME = "skillvoyage_admin_session"
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
@@ -43,10 +46,18 @@ class SignupBody(BaseModel):
 
 
 class LoginBody(BaseModel):
-    """Existing accounts use the same credentials on either website."""
+    """The selected portal must match the existing account's role."""
 
     email: str = Field(max_length=254)
     password: str = Field(max_length=128)
+    role: Literal["tourist", "guide"] = "tourist"
+
+
+class AdminLoginBody(BaseModel):
+    """Console-only username/password sign-in; there is no administrator signup."""
+
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ProfileBody(BaseModel):
@@ -80,6 +91,14 @@ class GuideVerificationChange(BaseModel):
     validity_days: int = Field(default=365, ge=1, le=365)
 
 
+class GuideActivation(GuideVerificationChange):
+    """Complete a registered guide's work profile and approve their language level."""
+
+    town: str = Field(min_length=1, max_length=80)
+    job: JobType = JobType.GUIDE
+    level: SpeakingLevel = SpeakingLevel.HELPER
+
+
 def _resource_id(value: str) -> int:
     try:
         return int(value)
@@ -90,9 +109,13 @@ def _resource_id(value: str) -> int:
 class AccountAccess:
     """Centralize HTTP authorization while leaving learning and booking rules in services."""
 
-    def __init__(self, context: AppContext, intake: IntakeService, lock: RLock) -> None:
+    def __init__(
+        self, context: AppContext, intake: IntakeService, lock: RLock, settings: WebSettings
+    ) -> None:
         self.context, self.intake = context, intake
         self.auth = AccountService(context.repos.accounts)
+        self.admin_auth = AdminAuthentication(context.repos, settings)
+        self.directory = GuideDirectory(context.repos, context.clock)
         self._lock = lock
 
     def serialized(self, function: Callable[_P, _R]) -> Callable[_P, _R]:
@@ -114,6 +137,12 @@ class AccountAccess:
         """Read a fresh identity so suspended accounts cannot use a previous request's state."""
         return self.auth.require(self.auth.current(request.cookies.get(COOKIE_NAME)))
 
+    def operator(self, request: Request) -> Administrator:
+        """Read the independent console identity; a normal user cookie never qualifies."""
+        return self.admin_auth.require(
+            self.admin_auth.current(request.cookies.get(ADMIN_COOKIE_NAME))
+        )
+
     def sync_worker(self, account: Account, state: dict[str, Any]) -> None:
         """Link completed discovery to its account, retaining one shared public worker identity."""
         worker_id = state.get("worker_id")
@@ -126,6 +155,7 @@ class AccountAccess:
         conversations = [self.intake.get(cid) for cid in repos.accounts.conversations(account.id)]
         badges = repos.badges.list_for_worker(account.worker_id) if account.worker_id else []
         active = [badge for badge in badges if badge.is_active(self.context.clock())]
+        public = bool(account.worker_id and self.directory.visible(account.worker_id))
         worker = repos.workers.get(account.worker_id) if account.worker_id else None
         return {
             "user": asdict(account),
@@ -136,6 +166,11 @@ class AccountAccess:
             "worker": asdict(worker) if worker else None,
             "badges": [asdict(badge) for badge in active],
             "verification": "verified" if active else "in_training" if worker else "not_started",
+            "publicly_listed": public,
+            "minimum_public_level": 2,
+            "reviews": [asdict(review) for review in repos.reviews.list_for_worker(worker.id)]
+            if worker
+            else [],
         }
 
     def guard(self, request: Request) -> None:
@@ -143,7 +178,11 @@ class AccountAccess:
         path = request.url.path.strip("/").split("/")
         user = self.auth.current(request.cookies.get(COOKIE_NAME))
         if path[0] == "admin":
-            self.auth.require(user, "admin")
+            if len(path) > 1 and path[1] == "auth":
+                return
+            if self.admin_auth.current(request.cookies.get(ADMIN_COOKIE_NAME)) is None and user:
+                raise AuthorizationError("Use the separate administrator console to continue.")
+            self.operator(request)
         elif path[0] in ("account",):
             self.auth.require(user)
         elif path[0] == "onboarding":
@@ -159,7 +198,7 @@ class AccountAccess:
             actor = self.auth.require(user)
             if len(path) > 1:
                 booking = self.context.repos.booking_requests.get(_resource_id(path[1]))
-                if actor.role != "admin" and not (
+                if not (
                     (actor.role == "tourist" and booking.tourist_account_id == actor.id)
                     or (actor.role == "guide" and booking.worker_id == actor.worker_id)
                 ):
@@ -175,10 +214,75 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
     auth = access.auth
     guide_admin = GuideAdministration(access.context.repos, access.context.clock)
 
+    @app.post("/admin/auth/login")
+    @access.serialized
+    def admin_login(body: AdminLoginBody, request: Request, response: Response) -> dict[str, Any]:
+        operator = access.admin_auth.login(
+            body.username, body.password, request.client.host if request.client else "local"
+        )
+        access.admin_auth.logout(request.cookies.get(ADMIN_COOKIE_NAME))
+        response.set_cookie(
+            ADMIN_COOKIE_NAME,
+            access.admin_auth.issue(operator),
+            max_age=ADMIN_SESSION_SECONDS,
+            httponly=True,
+            secure=settings.secure_cookies,
+            samesite="lax",
+            path="/",
+        )
+        return {"administrator": asdict(operator)}
+
+    @app.get("/admin/auth/me")
+    @access.serialized
+    def admin_me(request: Request) -> dict[str, Any]:
+        operator = access.admin_auth.current(request.cookies.get(ADMIN_COOKIE_NAME))
+        return {"administrator": asdict(operator) if operator else None}
+
+    @app.post("/admin/auth/logout")
+    @access.serialized
+    def admin_logout(request: Request, response: Response) -> dict[str, bool]:
+        access.admin_auth.logout(request.cookies.get(ADMIN_COOKIE_NAME))
+        response.delete_cookie(ADMIN_COOKIE_NAME, path="/")
+        return {"ok": True}
+
+    @app.get("/admin/overview")
+    @access.serialized
+    def overview() -> dict[str, int]:
+        return access.context.repos.administrators.summary(access.context.clock())
+
+    @app.get("/admin/sessions")
+    @access.serialized
+    def learning_sessions() -> list[dict[str, Any]]:
+        return [
+            {
+                **asdict(session),
+                "worker_name": access.context.repos.workers.get(session.worker_id).name,
+            }
+            for session in access.context.repos.sessions.list_recent()
+        ]
+
+    @app.get("/admin/sessions/{session_id}")
+    @access.serialized
+    def learning_session(session_id: int) -> dict[str, Any]:
+        return {
+            "session": asdict(access.context.sessions.get(session_id)),
+            "turns": [asdict(turn) for turn in access.context.sessions.turns(session_id)],
+        }
+
+    @app.get("/admin/reviews")
+    @access.serialized
+    def reviews() -> list[dict[str, Any]]:
+        return access.context.repos.administrators.reviews()
+
+    @app.get("/admin/journeys/{conversation_id}")
+    @access.serialized
+    def learning_journey(conversation_id: str) -> dict[str, Any]:
+        return access.intake.get(conversation_id)
+
     @app.get("/admin/guides")
     @access.serialized
     def guides(request: Request) -> list[dict[str, Any]]:
-        return guide_admin.list_guides(access.user(request))
+        return guide_admin.list_guides(access.operator(request))
 
     @app.post("/admin/guides/{worker_id}/verification")
     @access.serialized
@@ -186,8 +290,22 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
         worker_id: int, body: GuideVerificationChange, request: Request
     ) -> dict[str, Any]:
         return guide_admin.adjust(
-            access.user(request),
+            access.operator(request),
             worker_id,
+            body.language,
+            body.level,
+            body.reason,
+            body.validity_days,
+        )
+
+    @app.post("/admin/accounts/{account_id}/activate-guide")
+    @access.serialized
+    def activate_guide(account_id: int, body: GuideActivation, request: Request) -> dict[str, Any]:
+        return guide_admin.activate(
+            access.operator(request),
+            account_id,
+            body.job,
+            body.town,
             body.language,
             body.level,
             body.reason,
@@ -205,7 +323,9 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
                     origin_parts.scheme == request.url.scheme
                 )
                 if request.headers.get("x-skillvoyage-request") != "1" or (
-                    origin and origin not in settings.allowed_origins and not same_origin
+                    origin
+                    and origin not in (*settings.allowed_origins, *settings.admin_origins)
+                    and not same_origin
                 ):
                     raise AuthorizationError("This request did not come from the application.")
             if request.method != "OPTIONS":
@@ -253,7 +373,7 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
     @access.serialized
     def login(body: LoginBody, response: Response, request: Request) -> dict[str, Any]:
         account = auth.login(
-            body.email, body.password, request.client.host if request.client else "local"
+            body.email, body.password, request.client.host if request.client else "local", body.role
         )
         cookie(response, account, request)
         return {"user": asdict(account)}
@@ -297,12 +417,7 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
     @app.post("/admin/accounts/{account_id}/access")
     @access.serialized
     def admin_access(account_id: int, body: AccountControl, request: Request) -> dict[str, Any]:
-        user = access.user(request)
-        target = auth.repository.get(account_id)
-        if target.role == "admin":
-            raise ValidationError("Administrator access is managed with the local setup command.")
-        if user.id == account_id:
-            raise ValidationError("You cannot suspend your own account.")
+        auth.repository.get(account_id)
         return access.profile(
             auth.repository.set_access(account_id, enabled=body.enabled, listed=body.listed)
         )
@@ -316,3 +431,19 @@ def install_account_routes(app: FastAPI, access: AccountAccess, settings: WebSet
             )
         access.context.repos.workers.get(body.worker_id)
         return access.profile(auth.repository.link_worker(account_id, body.worker_id))
+
+    @app.post("/admin/accounts/{account_id}/profile")
+    @access.serialized
+    def admin_profile(account_id: int, body: ProfileBody) -> dict[str, Any]:
+        auth.repository.get(account_id)
+        if not body.name.strip():
+            raise ValidationError("Enter a name.")
+        return access.profile(
+            auth.repository.profile(
+                account_id,
+                body.name.strip(),
+                body.phone.strip(),
+                body.country.strip(),
+                body.bio.strip(),
+            )
+        )

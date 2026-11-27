@@ -18,7 +18,7 @@ from skillvoyage.services.intake import IntakeService
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.web.api import create_api
-from tests.http_helpers import login_test_admin
+from tests.http_helpers import login_test_guide
 
 PROMPT = "I'm a tuk tuk driver and I need to learn a language to impress my German customers."
 
@@ -315,7 +315,7 @@ def test_live_assessment_builds_a_higher_start_only_after_three_demonstrated_ans
 def test_http_journey_reloads_and_starts_a_real_quest(intake_setup):
     service, ctx = intake_setup
     with TestClient(create_api(ctx, service)) as client:
-        login_test_admin(client, ctx)
+        login_test_guide(client, ctx)
         assert client.get("/health").json()["mode"] == "guided"
         response = client.post("/onboarding", json={"prompt": PROMPT})
         assert response.status_code == 200
@@ -352,7 +352,7 @@ def test_http_journey_reloads_and_starts_a_real_quest(intake_setup):
 def test_http_rejects_empty_prompt_and_missing_conversation(intake_setup):
     service, ctx = intake_setup
     with TestClient(create_api(ctx, service)) as client:
-        login_test_admin(client, ctx)
+        login_test_guide(client, ctx)
         assert client.post("/onboarding", json={"prompt": "   "}).status_code == 400
         assert client.post("/onboarding", json={"prompt": ""}).status_code == 422
-        assert client.get("/onboarding/unknown").status_code == 404
+        assert client.get("/onboarding/unknown").status_code == 403

@@ -9,8 +9,10 @@ It uses the same API as the worker app (`src/skillvoyage/web/api.py`).
 Accounts, ownership, guide linking and admin setup: [../docs/ACCOUNTS.md](../docs/ACCOUNTS.md).
 `/signup` and `/login` serve travellers and guides; `/profile` contains personal settings,
 `/trips` contains account-owned current/past bookings, `/guide-dashboard` contains the signed-in
-guide's inbox, and `/admin` provides account and listing controls. The old `/guide-inbox` route
-redirects to the guide dashboard. Use `VITE_WORKER_URL` for deployed cross-site links.
+guide's inbox. Administration lives in the separate `admin-web/` frontend on port 5175, with
+username `admin` and password `admin123`; the legacy `/admin` URL redirects there. The old
+`/guide-inbox` route redirects to the guide dashboard. Use `VITE_WORKER_URL` and `VITE_ADMIN_URL`
+for deployed cross-site links.
 
 ## Run it
 
@@ -31,9 +33,11 @@ npm run build      # type-check and production build
 
 The site calls the API through `/api`, which Vite forwards to port 8000, so no CORS setup is needed.
 
+Traveller sign-in and Guide sign-in reject the other account type. Guide credentials are shared with SkillVoyage learning; admin has a separate console and identity.
+
 ## Rules the site follows
 
-- **Only verified guides appear in search.** A guide needs a passed exam badge.
+- **Only verified guides appear in search.** A registered, enabled guide needs current Level 2+ verification from an exam or explicit admin approval.
 - **The guide decides.** Nothing is accepted automatically.
 - **Reviews need a completed trip.** A trip can be reviewed once.
 - **Guides who answer within a day** count as reliable in the ranking.

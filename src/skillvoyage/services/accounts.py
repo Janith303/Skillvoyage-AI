@@ -39,7 +39,9 @@ class AccountService:
         self._dummy_hash = _hash_password(secrets.token_hex(16))
 
     def register(self, email: str, name: str, password: str, role: AccountRole) -> Account:
-        """Create a public account; admin creation is restricted to the local setup command."""
+        """Create a traveller or guide account; console administrators are separate identities."""
+        if role not in ("tourist", "guide"):
+            raise ValidationError("Only traveller and guide accounts can be registered here.")
         email, name = email.strip().casefold(), name.strip()
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or len(email) > 254:
             raise ValidationError("Enter a valid email address.")
@@ -49,7 +51,9 @@ class AccountService:
             raise ValidationError("Use a password between 10 and 128 characters.")
         return self.repository.create(email, name, role, _hash_password(password))
 
-    def login(self, email: str, password: str, client: str) -> Account:
+    def login(
+        self, email: str, password: str, client: str, role: AccountRole | None = None
+    ) -> Account:
         """Check credentials with a generic error and a persistent attempt limit."""
         email = email.strip().casefold()
         key = hashlib.sha256(f"{client}|{email}".encode()).hexdigest()
@@ -58,10 +62,10 @@ class AccountService:
             raise AuthenticationError("Too many sign-in attempts. Please try again in 15 minutes.")
         found = self.repository.credentials(email)
         valid = _matches(password, found[1] if found else self._dummy_hash)
-        if not found or not valid or not found[0].enabled:
+        if not found or not valid or not found[0].enabled or (role and found[0].role != role):
             self.repository.failed_login(key, now)
             raise AuthenticationError(
-                "Email or password is incorrect, or the account is unavailable."
+                "Email or password is incorrect for this sign-in, or the account is unavailable."
             )
         return found[0]
 
@@ -90,23 +94,23 @@ class AccountService:
 
     @staticmethod
     def require(account: Account | None, role: AccountRole | None = None) -> Account:
-        """Require sign-in and, when supplied, the expected role (admins may inspect any role)."""
+        """Require sign-in and, when supplied, the expected customer/worker role."""
         if account is None:
             raise AuthenticationError("Please sign in to continue.")
-        if role and account.role not in (role, "admin"):
+        if role and account.role != role:
             raise AuthorizationError("This action is not available for your account.")
         return account
 
     def require_worker(self, account: Account | None, worker_id: int) -> Account:
         """Authorize a guide's own learning and booking data."""
         user = self.require(account, "guide")
-        if user.role != "admin" and user.worker_id != worker_id:
+        if user.worker_id != worker_id:
             raise AuthorizationError("This profile belongs to another guide.")
         return user
 
     def require_intake(self, account: Account | None, conversation_id: str) -> Account:
         """Authorize a saved learning interview."""
         user = self.require(account, "guide")
-        if user.role != "admin" and self.repository.intake_owner(conversation_id) != user.id:
+        if self.repository.intake_owner(conversation_id) != user.id:
             raise AuthorizationError("This learning journey belongs to another account.")
         return user

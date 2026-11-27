@@ -22,8 +22,9 @@ from skillvoyage.domain.models import (
     TargetLanguage,
     Worker,
 )
-from skillvoyage.errors import NotFoundError
+from skillvoyage.errors import NotFoundError, ValidationError
 from skillvoyage.storage.accounts import AccountRepository
+from skillvoyage.storage.administrators import AdministratorRepository
 from skillvoyage.storage.booking_requests import BookingRequestRepository
 from skillvoyage.storage.database import Database
 from skillvoyage.storage.learning_repositories import RoadmapRepository, SessionRepository
@@ -95,6 +96,13 @@ class WorkerRepository:
         self._db.execute(
             "UPDATE workers SET strengths = ?, strengths_confirmed = 0 WHERE id = ?",
             (json.dumps(list(strengths)), worker_id),
+        )
+
+    def update_work(self, worker_id: int, job: JobType, town: str) -> None:
+        """Update the service area and work type without replacing learning history."""
+        self.get(worker_id)
+        self._db.execute(
+            "UPDATE workers SET job = ?, town = ? WHERE id = ?", (job.value, town, worker_id)
         )
 
 
@@ -288,8 +296,8 @@ class BadgeRepository:
                 (worker_id, language.value, int(level) if level is not None else None),
             )
             conn.execute(
-                "INSERT INTO guide_verification_events "
-                "(worker_id, language, admin_account_id, previous_level, new_level, reason, "
+                "INSERT INTO guide_admin_events "
+                "(worker_id, language, administrator_id, previous_level, new_level, reason, "
                 "created_on, expires_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     worker_id,
@@ -308,10 +316,17 @@ class BadgeRepository:
         return [
             dict(row)
             for row in self._db.query_all(
-                "SELECT e.*, a.name AS admin_name FROM guide_verification_events e "
-                "JOIN accounts a ON a.id = e.admin_account_id "
-                "WHERE e.worker_id = ? ORDER BY e.id DESC LIMIT 20",
-                (worker_id,),
+                "SELECT * FROM ("
+                "SELECT e.id, e.worker_id, e.language, e.previous_level, e.new_level, e.reason, "
+                "e.created_on, e.expires_on, e.administrator_id, a.username AS admin_name, "
+                "1 AS generation FROM guide_admin_events e "
+                "JOIN administrators a ON a.id = e.administrator_id WHERE e.worker_id = ? "
+                "UNION ALL SELECT -e.id, e.worker_id, e.language, e.previous_level, e.new_level, "
+                "e.reason, e.created_on, e.expires_on, NULL, a.name, 0 "
+                "FROM guide_verification_events e JOIN accounts a ON a.id = e.admin_account_id "
+                "WHERE e.worker_id = ?) "
+                "ORDER BY created_on DESC, generation DESC, ABS(id) DESC LIMIT 20",
+                (worker_id, worker_id),
             )
         ]
 
@@ -414,6 +429,28 @@ class ReviewRepository:
             (worker_id, rating, comment, created_on.isoformat()),
         )
 
+    def add_for_booking(self, booking_id: int, rating: int, comment: str, today: date) -> None:
+        """Save feedback and mark the completed trip reviewed in one transaction."""
+        with self._db.transaction() as conn:
+            booking = conn.execute(
+                "SELECT * FROM booking_requests WHERE id = ?", (booking_id,)
+            ).fetchone()
+            if booking is None or booking["status"] != "completed" or booking["reviewed"]:
+                raise ValidationError("This completed trip cannot be reviewed again.")
+            conn.execute(
+                "INSERT INTO reviews (worker_id, booking_id, rating, comment, created_on) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (booking["worker_id"], booking_id, rating, comment, today.isoformat()),
+            )
+            conn.execute("UPDATE booking_requests SET reviewed = 1 WHERE id = ?", (booking_id,))
+
+    def average(self, worker_id: int) -> float | None:
+        """Return the real average or no rating when no traveller has reviewed the guide."""
+        row = self._db.query_one(
+            "SELECT AVG(rating) AS rating FROM reviews WHERE worker_id = ?", (worker_id,)
+        )
+        return round(float(row["rating"]), 1) if row and row["rating"] is not None else None
+
     def list_for_worker(self, worker_id: int) -> list[Review]:
         """Return a worker's reviews, newest first."""
         rows = self._db.query_all(
@@ -469,6 +506,7 @@ class Repositories:
     roadmap: RoadmapRepository
     sessions: SessionRepository
     accounts: AccountRepository
+    administrators: AdministratorRepository
 
     @classmethod
     def create(cls, db: Database) -> Self:
@@ -484,4 +522,5 @@ class Repositories:
             roadmap=RoadmapRepository(db),
             sessions=SessionRepository(db),
             accounts=AccountRepository(db),
+            administrators=AdministratorRepository(db),
         )

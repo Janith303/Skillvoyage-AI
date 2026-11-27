@@ -12,12 +12,13 @@ from skillvoyage.domain.learning import SessionStatus
 from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
 from skillvoyage.llm.stub import StubLLM
 from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
+from skillvoyage.services.accounts import AccountService
 from skillvoyage.services.intake import IntakeService
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.web.api import create_api
-from tests.http_helpers import login_test_admin
+from tests.http_helpers import login_test_guide, login_test_tourist
 
 TODAY = date(2026, 11, 22)
 
@@ -27,6 +28,12 @@ def client():
     db = Database(check_same_thread=False)
     ctx = AppContext.create(StubLLM(), db, clock=lambda: TODAY)
     seed_demo_data(ctx.repos, TODAY)
+    for worker_id in (4, 5, 6):
+        worker = ctx.repos.workers.get(worker_id)
+        user = AccountService(ctx.repos.accounts).register(
+            f"public{worker_id}@example.test", worker.name, "test-worker-password", "guide"
+        )
+        ctx.repos.accounts.link_worker(user.id, worker_id)
     intake = IntakeService(
         IntakeRepository(db),
         ctx.repos,
@@ -36,20 +43,19 @@ def client():
         live=False,
     )
     with TestClient(create_api(ctx, intake)) as test_client:
-        login_test_admin(test_client, ctx)
+        login_test_guide(test_client, ctx)
         yield test_client
     db.close()
 
 
-def test_lists_the_seeded_workers(client):
+def test_lists_only_registered_level_two_workers(client):
     names = [w["name"] for w in client.get("/workers").json()]
-    assert len(names) == 6
-    assert "Nimal" in names
+    assert names == ["Ruwan", "Dilini"]
 
 
 def test_worker_state_has_roadmap_and_badges(client):
-    state = client.get("/workers/1/state", params={"language": "de"}).json()
-    assert state["worker"]["name"] == "Nimal"
+    state = client.get("/workers/4/state", params={"language": "de"}).json()
+    assert state["worker"]["name"] == "Ruwan"
     assert state["roadmap"] == []
     assert isinstance(state["badges"], list)
 
@@ -60,11 +66,14 @@ def test_unknown_worker_is_not_found(client):
 
 def test_search_lists_verified_workers_only(client):
     results = client.get("/search", params={"language": "de", "town": "Kandy"}).json()
-    assert [r["name"] for r in results] == ["Ruwan", "Chaminda"]  # Nimal holds no badge yet
+    assert [r["name"] for r in results] == [
+        "Ruwan"
+    ]  # Level 1 and unregistered workers remain private
     assert results[0]["strengths_status"] == "self-described"
 
 
 def test_review_is_validated_and_summarised(client):
+    login_test_tourist(client)
     too_high = client.post(
         "/reviews", json={"worker_id": 4, "language": "de", "rating": 6, "comment": ""}
     )
@@ -97,9 +106,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         ctx.clock,
         live=False,
     )
-    ctx.roadmap.build(
-        1, TargetLanguage.GERMAN, SpeakingLevel.WELCOME, "Voice test", "test"
-    )
+    ctx.roadmap.build(1, TargetLanguage.GERMAN, SpeakingLevel.WELCOME, "Voice test", "test")
     session = ctx.sessions.start_quest(1, TargetLanguage.GERMAN)
     agent_turn = ctx.sessions.add_agent_turn(
         session.id,
@@ -127,16 +134,14 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
             spoken.append((text, language))
             return AudioClip(b"test-mp3", "mp3")
 
-    def fake_reply(
-        _platform, session_id, text, elapsed_seconds=None, *, feedback_language=None
-    ):
+    def fake_reply(_platform, session_id, text, elapsed_seconds=None, *, feedback_language=None):
         replies.append((session_id, text, elapsed_seconds, feedback_language))
         return TurnOutcome(session_id, SessionStatus.ACTIVE, "Willkommen!")
 
     monkeypatch.setattr(LearningPlatform, "reply", fake_reply)
     app = create_api(ctx, intake, stt=FakeSTT(), tts=FakeTTS())
     with TestClient(app) as test_client:
-        login_test_admin(test_client, ctx)
+        login_test_guide(test_client, ctx)
         details = test_client.get(f"/sessions/{session.id}").json()
         assert details["voice_input_enabled"]
         assert details["voice_output_enabled"]
@@ -170,9 +175,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         assert typed_response.status_code == 200
         assert replies[-1] == (session.id, "Guten Tag", None, "English")
 
-        audio = test_client.get(
-            f"/sessions/{session.id}/turns/{agent_turn.index}/audio"
-        )
+        audio = test_client.get(f"/sessions/{session.id}/turns/{agent_turn.index}/audio")
         assert audio.status_code == 200
         assert audio.headers["content-type"] == "audio/mpeg"
         assert audio.content == b"test-mp3"
@@ -187,10 +190,10 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
             "I know Kandy well, including the temple and station routes.",
             placement["revision"],
         )
-        placement = intake.reply(
-            placement["id"], "I know a few phrases.", placement["revision"]
-        )
+        placement = intake.reply(placement["id"], "I know a few phrases.", placement["revision"])
         assert placement["stage"] == "placement"
+        owner_id = test_client.get("/auth/me").json()["user"]["id"]
+        ctx.repos.accounts.own_intake(owner_id, placement["id"])
         loaded = test_client.get(f"/onboarding/{placement['id']}").json()
         assert loaded["voice_input_enabled"]
         assert loaded["voice_output_enabled"]
@@ -211,7 +214,5 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         assert placement_voice.status_code == 200
         assert placement_voice.json()["transcript"] == chinese_reply
         assert transcribed[-1] == (b"placement recording", "zh", "wav")
-        assert (
-            placement_voice.json()["conversation"]["messages"][-2]["text"] == chinese_reply
-        )
+        assert placement_voice.json()["conversation"]["messages"][-2]["text"] == chinese_reply
     db.close()

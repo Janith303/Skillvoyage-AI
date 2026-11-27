@@ -32,6 +32,8 @@ export interface SearchResult {
   verified_level: number;
   verification_source?: "exam" | "admin";
   score: number;
+  review_count: number;
+  average_rating: number | null;
   strengths: string[];
   strengths_status: "confirmed" | "self-described";
 }
@@ -51,6 +53,7 @@ export interface GuideState {
   bio?: string;
   strengths?: string[];
   strengths_status?: string;
+  reviews: { id: number; rating: number; comment: string; created_on: string }[];
 }
 
 export interface Booking {

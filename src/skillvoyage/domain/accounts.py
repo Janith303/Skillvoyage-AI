@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Literal
 
-AccountRole = Literal["tourist", "guide", "admin"]
+AccountRole = Literal["tourist", "guide"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,3 +21,12 @@ class Account:
     country: str
     bio: str
     created_on: str
+
+
+@dataclass(frozen=True, slots=True)
+class Administrator:
+    """A console operator kept outside tourist and guide accounts."""
+
+    id: int
+    username: str
+    enabled: bool

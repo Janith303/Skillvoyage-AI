@@ -94,54 +94,8 @@
 .guide-signin-note { padding: 20px 0; font-size: 13px; line-height: 1.8; }
 .guide-signin-note h3 { font-family: Georgia,serif; font-size: 23px; font-weight: 400; }
 .guide-signin-note .btn { margin-top: 15px; }
-.admin-filters { display: flex; gap: 12px; margin: 20px 0; }
-.admin-filters input { flex: 1; }
-.admin-filters select { max-width: 160px; }
-.admin-person { padding: 22px 0; border-top: 1px solid #e9ecdf; }
-.admin-person-heading { display: flex; gap: 12px; align-items: center; }
-.admin-person-heading > div { min-width: 0; }
-.admin-person-heading > .status { flex-shrink: 0; }
 .member-avatar.small { width: 41px; height: 41px; font-size: 19px; border-width: 2px; flex-shrink: 0; }
-.admin-person-heading h3 { font-size: 14px; margin: 0 0 6px; }
-.admin-person-heading p { font-size: 11px; color: #8a9380; margin: 0; overflow-wrap: anywhere; }
-.admin-person-heading > .status { margin-left: auto; }
-.admin-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 15px; }
-.admin-actions .btn { font-size: 10px; padding: 9px 13px; }
-.admin-guide-info { display: flex; gap: 15px; flex-wrap: wrap; align-items: center; font-size: 11px; color: #839375; margin: 14px 0; }
-.admin-worker-link { font-size: 10px; color: #8b947d; display: grid; gap: 6px; margin-left: auto; max-width: 100%; }
-.admin-worker-link select { padding: 8px 10px; font-size: 11px; }
-.admin-table-wrap { overflow-x: auto; }
-.admin-table { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; margin-top: 20px; }
-.admin-table td, .admin-table th { padding: 16px 12px; border-bottom: 1px solid #e8ebdf; white-space: nowrap; }
-.admin-table th { color: #87937c; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
-.admin-table small { display: block; color: #9aa58e; padding-top: 6px; }
 .verified-filter { border-bottom: 1px solid #e8eadf; padding-bottom: 16px; }
-.admin-guide-section { display: grid; gap: 22px; }
-.admin-guide-intro > p { font-size: 13px; color: #75826c; line-height: 1.8; max-width: 650px; margin-top: 12px; }
-.admin-guide-toolbar { display: grid; grid-template-columns: 140px minmax(120px,1fr) 150px; gap: 15px; margin-top: 24px; }
-.admin-guide-toolbar label, .admin-verification-form label { display: grid; align-content: start; gap: 8px; font-size: 11px; color: #728368; }
-.admin-guide-toolbar input, .admin-guide-toolbar select, .admin-verification-form select, .admin-verification-form textarea { min-width: 0; width: 100%; padding: 11px 13px; border: 1px solid #e0e6d6; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: #304d3c; }
-.admin-guide-card-heading { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.admin-guide-card-heading h3 { margin-bottom: 6px; font-size: 17px; }
-.admin-guide-card-heading p { color: #88927e; font-size: 11px; }
-.admin-guide-card-heading .member-verification { margin-left: auto; }
-.admin-guide-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 11px; color: #88947b; margin: 20px 0; }
-.admin-guide-summary span { overflow-wrap: anywhere; }
-.admin-verification-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid #e6eadc; padding-top: 20px; }
-.admin-verification-reason, .admin-verification-actions { grid-column: 1/-1; }
-.admin-verification-form textarea { resize: vertical; }
-.admin-verification-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.admin-verification-actions .btn { font-size: 12px; }
-.admin-verification-actions a { font-size: 11px; margin-left: auto; }
-.admin-verification-note { font-size: 10px; line-height: 1.8; color: #89927d; margin: 17px 0 12px; }
-.admin-verification-history { border-top: 1px solid #e8ecdf; padding-top: 15px; margin-top: 17px; }
-.admin-verification-history summary { font-size: 12px; color: #5f7753; cursor: pointer; }
-.admin-verification-history ol { list-style: none; margin: 15px 0 0; padding: 0; }
-.admin-verification-history li { border-left: 2px solid #dce7cf; padding: 4px 15px 17px; font-size: 12px; }
-.admin-verification-history li strong, .admin-verification-history li span { display: block; }
-.admin-verification-history li span { font-size: 10px; color: #94a087; margin: 6px 0; }
-.admin-verification-history li p { color: #738469; overflow-wrap: anywhere; }
-@media (max-width: 600px) { .admin-guide-toolbar, .admin-verification-form { grid-template-columns: 1fr; } .admin-guide-card-heading .member-verification { margin-left: 0; } .admin-verification-actions a { margin-left: 0; } }
 @media (max-width: 1100px) {
   .topbar-inner { flex-wrap: wrap; gap: 14px; padding-top: 15px; padding-bottom: 15px; }
   .header-cta { margin-left: auto; }
@@ -192,7 +146,6 @@
   .guide-learning-symbol { display: none; }
   .guide-learning-banner h2 { font-size: 24px; }
   .member-section-title > .member-small-tag { display: none; }
-  .admin-person-heading > .status { font-size: 9px; }
   .header-cta { gap: 9px; }
   .header-cta .btn { padding: 9px 12px; font-size: 11px; }
   .guide-login-link { font-size: 10px; }

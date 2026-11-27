@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import VerifiedBadge from "../components/VerifiedBadge";
+import GuideReviews from "../components/GuideReviews";
 import { LANGUAGE_LABELS, type GuideState, type Language } from "../types";
 
 const MAX_MESSAGE = 500;
@@ -50,7 +51,7 @@ export default function Guide() {
   if (error && !guide) return <p className="alert" role="alert">{error}</p>;
   if (!guide) return <p className="muted" role="status">Loading guide…</p>;
 
-  const badges = guide.badges.filter((b) => b.language === language);
+  const badges = guide.badges.filter((b) => b.language === language && b.level >= 2);
   const initials = guide.worker.name.split(" ").map((part) => part[0]).join("").slice(0, 2);
 
   return (
@@ -76,6 +77,7 @@ export default function Guide() {
             <p className="muted">No verified {LANGUAGE_LABELS[language]} badge yet, so requests are paused.</p>
           )}
         </article>
+        <GuideReviews reviews={guide.reviews} />
       </section>
 
       <aside className="card request">

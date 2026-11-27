@@ -4,7 +4,7 @@ This is the only module that reads environment variables.
 """
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, Literal, Self
 
 from dotenv import load_dotenv
@@ -34,6 +34,9 @@ class WebSettings:
         "http://127.0.0.1:5174",
     )
     secure_cookies: bool = False
+    admin_origins: tuple[str, ...] = ("http://localhost:5175", "http://127.0.0.1:5175")
+    admin_username: str = "admin"
+    admin_password: str = field(default="admin123", repr=False)
 
     @classmethod
     def from_env(cls) -> Self:
@@ -46,6 +49,15 @@ class WebSettings:
                 origin.strip() for origin in origins.split(",") if origin.strip()
             ),
             secure_cookies=os.getenv("WEB_SECURE_COOKIES", "0") == "1",
+            admin_origins=tuple(
+                origin.strip()
+                for origin in os.getenv(
+                    "ADMIN_ALLOWED_ORIGINS", ",".join(defaults.admin_origins)
+                ).split(",")
+                if origin.strip()
+            ),
+            admin_username=os.getenv("ADMIN_USERNAME", "admin"),
+            admin_password=os.getenv("ADMIN_PASSWORD", "admin123"),
         )
 
 

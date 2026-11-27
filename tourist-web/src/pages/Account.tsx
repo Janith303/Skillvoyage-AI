@@ -6,6 +6,7 @@ import { api } from "../api";
 import type { Booking } from "../types";
 import MyTrips from "./MyBookings";
 import GuideInbox from "./GuideInbox";
+import GuideReviews from "../components/GuideReviews";
 
 export const workerUrl = () => import.meta.env.VITE_WORKER_URL ?? `${window.location.protocol}//${window.location.hostname}:5173`;
 
@@ -16,9 +17,8 @@ export function DashboardLayout({ children }: { children: ReactNode }) {
   return <div className="member-layout">
     <aside className="member-sidebar">
       <Link className="member-back" to="/">← Back to exploring</Link>
-      <div className="member-identity"><span className="member-avatar">{user?.name.slice(0, 1).toUpperCase()}</span><h2>{user?.name}</h2><span className="member-role">{user?.role === "tourist" ? "Traveller" : user?.role === "guide" ? "Local guide" : "Administrator"}</span></div>
+      <div className="member-identity"><span className="member-avatar">{user?.name.slice(0, 1).toUpperCase()}</span><h2>{user?.name}</h2><span className="member-role">{user?.role === "tourist" ? "Traveller" : "Local guide"}</span></div>
       <nav aria-label="Your account" className="member-nav">
-        {user?.role === "admin" && <NavLink to="/admin">▦ <span>Administration</span></NavLink>}
         {user?.role === "guide" && <NavLink to="/guide-dashboard">▦ <span>Guide dashboard</span></NavLink>}
         <NavLink to="/profile" end>◉ <span>My profile</span></NavLink>
         {user?.role === "tourist" && <NavLink to="/trips">▤ <span>My bookings</span></NavLink>}
@@ -92,12 +92,13 @@ export function BookingsPage() { return <DashboardLayout><MyTrips /></DashboardL
 export function GuideDashboard() {
   const { profile, error, reload } = useAccountProfile();
   if (!profile) return <DashboardLayout><div className="account-state" role="status">{error || "Opening your guide dashboard…"}{error && <button onClick={reload}>Try again</button>}</div></DashboardLayout>;
-  const verified = profile.verification === "verified";
+  const verified = profile.publicly_listed;
   return <DashboardLayout>
     <header className="member-page-heading"><div><span className="account-kicker">LOCAL KNOWLEDGE. REAL CONNECTIONS.</span><h1>Guide dashboard</h1><p>Welcome back, {profile.user.name.split(" ")[0]}. Your next guests start here.</p></div><span className={`member-verification ${verified ? "is-verified" : ""}`}>{verified ? "✓ Language verified" : "◷ In training"}</span></header>
-    <section className="guide-learning-banner"><div><span className="account-kicker">YOUR SKILLS OPEN DOORS</span><h2>{verified ? "Ready for your next connection." : "Your guide journey is taking shape."}</h2><p>{verified ? "Your verified language skills appear on your public guide profile. Keep practising and grow your skills." : "Complete your SkillVoyage learning roadmap and pass a language assessment to unlock verified bookings."}</p><div className="row"><a className="btn btn-primary" href={`${workerUrl()}/profile`}>Continue learning ↗</a>{profile.user.worker_id && <Link className="btn btn-secondary" to={`/guides/${profile.user.worker_id}`}>View public profile</Link>}</div></div><span className="guide-learning-symbol" aria-hidden="true">✧</span></section>
+    <section className="guide-learning-banner"><div><span className="account-kicker">YOUR SKILLS OPEN DOORS</span><h2>{verified ? "Ready for your next connection." : "Your guide journey is taking shape."}</h2><p>{verified ? "Your verified language skills appear on your public guide profile. Keep practising and grow your skills." : "Reach verified Level 2 (Helper) to appear on the tourist site. Pass your language assessments or ask the administrator to approve your level. Your account and listing must also be enabled."}</p><div className="row"><a className="btn btn-primary" href={`${workerUrl()}/profile`}>Continue learning ↗</a>{verified && profile.user.worker_id && <Link className="btn btn-secondary" to={`/guides/${profile.user.worker_id}?language=${profile.badges.find(badge => badge.level >= 2)?.language ?? "de"}`}>View public profile</Link>}</div></div><span className="guide-learning-symbol" aria-hidden="true">✧</span></section>
     {!profile.user.listed && <p className="alert" role="status">Your public listing is currently hidden. Your existing bookings are still available below.</p>}
     {!profile.user.worker_id && <p className="member-notice">New guide? Start your work and language profile in SkillVoyageAI. Already have a guide profile? Your administrator can link it to this account.</p>}
     <GuideInbox />
+    <GuideReviews reviews={profile.reviews} />
   </DashboardLayout>;
 }
