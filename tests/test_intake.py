@@ -187,6 +187,24 @@ def test_database_adds_custom_occupation_column_to_existing_worker_table(tmp_pat
     db.close()
 
 
+def test_database_adds_turn_meaning_columns_to_existing_turns_table(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE turns (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, "
+        "idx INTEGER NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, assessment TEXT, "
+        "timed_out INTEGER NOT NULL DEFAULT 0, elapsed_seconds REAL)"
+    )
+    connection.commit()
+    connection.close()
+
+    db = Database(str(path))
+    columns = {row["name"] for row in db.query_all("PRAGMA table_info(turns)")}
+
+    assert {"english_meaning", "sinhala_meaning", "pronunciation"} <= columns
+    db.close()
+
+
 def test_stale_duplicate_answer_cannot_advance_the_interview(intake_setup):
     service, _ = intake_setup
     state = service.start(PROMPT)

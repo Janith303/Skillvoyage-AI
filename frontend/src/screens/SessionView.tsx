@@ -5,9 +5,11 @@ import type { Turn, TurnOutcome } from "../api/types";
 import ConversationMessages from "../components/ConversationMessages";
 import Icon from "../components/Icon";
 import { startWavRecording, type WavRecorder } from "../audio/wavRecorder";
+import { useI18n } from "../i18n";
 
 /** Continue the generated roadmap with the existing speaking partner and speech coach. */
 export default function SessionView() {
+  const { lang } = useI18n();
   const { sessionId } = useParams();
   const [params] = useSearchParams();
   const conversation = params.get("conversation");
@@ -71,7 +73,12 @@ export default function SessionView() {
     setError("");
     try {
       const elapsed = sessionKind === "exam" && deadline ? Math.max(0, (Date.now() - Date.parse(deadline)) / 1000) : undefined;
-      const next = await api.sendAnswer(Number(sessionId), draft.trim() || "[No answer in time]", elapsed);
+      const next = await api.sendAnswer(
+        Number(sessionId),
+        draft.trim() || "[No answer in time]",
+        elapsed,
+        lang,
+      );
       await refreshAfterAnswer(next);
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "We couldn't send your answer. Please try again.");
@@ -94,7 +101,7 @@ export default function SessionView() {
           setError("No audio was recorded. Please try again.");
           return;
         }
-        const response = await api.sendVoiceAnswer(Number(sessionId), audio);
+        const response = await api.sendVoiceAnswer(Number(sessionId), audio, lang);
         await refreshAfterAnswer(response.outcome);
       } catch (reason) {
         setError(reason instanceof ApiError ? reason.message : "We couldn't transcribe your recording. Please try again.");
@@ -144,7 +151,7 @@ export default function SessionView() {
     tick();
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [sessionKind, status, deadline, busy, draft]);
+  }, [sessionKind, status, deadline, busy, draft, lang]);
 
   const isExam = sessionKind === "exam";
   const result = outcome?.result ?? savedResult;
@@ -158,7 +165,16 @@ export default function SessionView() {
     <div className="session-context"><span>{language}</span><span>Level {level}</span><span>{isExam ? "Fresh situation · no hints" : "Practice with your AI customer"}</span>{isExam && status === "active" && <span className={`exam-timer ${remaining < 10 ? "urgent" : ""}`} role="timer" aria-label="Time remaining"><Icon name="clock" />{remaining}s per answer</span>}</div>
     {guided && <p className="mode-note"><strong>Guided {isExam ? "assessment" : "practice"}.</strong> Responses and scores are examples. This mode doesn't verify language ability or issue badges.</p>}
     <section className="glass-panel interview-chat">
-      {turns.length > 0 && <ConversationMessages messages={turns.map((turn) => ({ role: turn.speaker === "agent" ? "assistant" : "user", text: turn.text }))} />}
+      {turns.length > 0 && <ConversationMessages
+        messages={turns.map((turn) => ({
+          role: turn.speaker === "agent" ? "assistant" : "user",
+          text: turn.text,
+          english_meaning: turn.english_meaning,
+          sinhala_meaning: turn.sinhala_meaning,
+          pronunciation: turn.pronunciation,
+        }))}
+        showLearningAids={sessionKind === "quest"}
+      />}
       {error && <p className="inline-error" role="alert">{error}</p>}
       {playableTurn && <div className="voice-playback"><span>Listen to the customer's line</span><audio aria-label="Play the customer's line aloud" key={`${sessionId}-${playableTurn.index}`} controls preload="none" src={api.sessionSpeechUrl(Number(sessionId), playableTurn.index)} onError={() => setError("Speech playback is unavailable right now. You can still read the line above.")} /></div>}
       {outcome?.feedback && <div className="lesson-feedback"><strong>Your coach</strong><p>{outcome.feedback.feedback}</p>{outcome.feedback.mistakes.map((mistake, index) => <p key={index}>{mistake.correct} — {mistake.explanation}</p>)}</div>}

@@ -49,9 +49,11 @@ export const api = {
 
   getJourney: (id: string) => request<CareerJourney>(`/onboarding/${encodeURIComponent(id)}/journey`),
 
-  askCoach: (id: string, message: string) => request<{
+  askCoach: (id: string, message: string, uiLanguage: "en" | "si") => request<{
     reply: string; recommended_item_id: number | null; journey: CareerJourney;
-  }>(`/onboarding/${encodeURIComponent(id)}/coach`, { method: "POST", body: JSON.stringify({ message }) }),
+  }>(`/onboarding/${encodeURIComponent(id)}/coach`, {
+    method: "POST", body: JSON.stringify({ message, ui_language: uiLanguage }),
+  }),
 
   answerOnboarding: (id: string, text: string, revision: number, language?: "en" | "si") =>
     request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {
@@ -76,8 +78,8 @@ export const api = {
       `/sessions/${sessionId}`,
     ),
 
-  sendVoiceAnswer: (sessionId: number, audio: Blob) =>
-    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers`, {
+  sendVoiceAnswer: (sessionId: number, audio: Blob, uiLanguage: "en" | "si") =>
+    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers?ui_language=${uiLanguage}`, {
       method: "POST",
       headers: { "Content-Type": audio.type.split(";")[0] || "audio/webm" },
       body: audio,
@@ -86,10 +88,10 @@ export const api = {
   sessionSpeechUrl: (sessionId: number, turnIndex: number) =>
     `${BASE_URL}/sessions/${sessionId}/turns/${turnIndex}/audio`,
 
-  sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
+  sendAnswer: (sessionId: number, text: string, elapsedSeconds: number | undefined, uiLanguage: "en" | "si") =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {
       method: "POST",
-      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds }),
+      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds, ui_language: uiLanguage }),
     }),
 
   search: (language: Language, town?: string) =>

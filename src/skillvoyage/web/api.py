@@ -82,9 +82,14 @@ class SessionAnswer(BaseModel):
 
     text: str = Field(min_length=1, max_length=4000)
     elapsed_seconds: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    ui_language: Literal["en", "si"] = "en"
 
 
 _MAX_AUDIO_BYTES = 10 * 1024 * 1024
+_FEEDBACK_LANGUAGES: dict[Literal["en", "si"], Literal["English", "Sinhala"]] = {
+    "en": "English",
+    "si": "Sinhala",
+}
 _AUDIO_FORMATS = {
     "audio/webm": "webm",
     "audio/ogg": "ogg",
@@ -101,6 +106,7 @@ class CoachQuestion(BaseModel):
     """A learner's request for level-aware help or focused extra practice."""
 
     message: str = Field(min_length=1, max_length=4000)
+    ui_language: Literal["en", "si"] = "en"
 
 
 class AssistantQuestion(BaseModel):
@@ -271,6 +277,7 @@ def create_api(
                 state["profile"],
                 state["coach_messages"],
                 body.message.strip(),
+                body.ui_language,
             )
             service.save_coaching(conversation_id, body.message.strip(), response["reply"])
             return response
@@ -318,12 +325,20 @@ def create_api(
             session = context.sessions.get(session_id)
             if session.kind is SessionKind.EXAM and body.elapsed_seconds is None:
                 raise ValidationError("Assessment answers must include their elapsed time.")
-            return asdict(platform.reply(session_id, body.text, body.elapsed_seconds))
+            return asdict(
+                platform.reply(
+                    session_id,
+                    body.text,
+                    body.elapsed_seconds,
+                    feedback_language=_FEEDBACK_LANGUAGES[body.ui_language],
+                )
+            )
 
     @app.post("/sessions/{session_id}/voice-answers")
     async def session_voice_answer(
         session_id: int,
         request: Request,
+        ui_language: Literal["en", "si"] = "en",
     ) -> dict[str, Any]:
         """Transcribe a practice recording, then pass its text through the existing platform."""
         transcriber = stt
@@ -361,7 +376,13 @@ def create_api(
                     raise ValidationError("The recognized answer is too long. Please try again.")
                 return {
                     "transcript": text,
-                    "outcome": asdict(platform.reply(session_id, text)),
+                    "outcome": asdict(
+                        platform.reply(
+                            session_id,
+                            text,
+                            feedback_language=_FEEDBACK_LANGUAGES[ui_language],
+                        )
+                    ),
                 }
 
         return await run_in_threadpool(transcribe_and_reply)

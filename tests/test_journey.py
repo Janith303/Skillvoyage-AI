@@ -164,12 +164,17 @@ def test_server_time_cannot_be_reset_by_sending_zero_elapsed(journey_setup):
 def test_coach_recommends_current_level_and_saves_requested_repeat_practice(journey_setup):
     client, ctx, intake, state = journey_setup
     route = f"/onboarding/{state['id']}/coach"
-    response = client.post(route, json={"message": "Help me with prices"})
+    response = client.post(
+        route,
+        json={"message": "Help me with prices", "ui_language": "si"},
+    )
     assert response.status_code == 200
+    assert "ගමන් ගාස්තුව" in response.json()["reply"]
     recommended = response.json()["recommended_item_id"]
     assert ctx.repos.roadmap.get(recommended).quest_id == "prices-l1"
     ctx.roadmap.complete(recommended)
     response = client.post(route, json={"message": "Add extra prices practice"})
+    assert "This fits your Level" in response.json()["reply"]
     repeated = response.json()["recommended_item_id"]
     assert repeated != recommended
     assert ctx.repos.roadmap.get(repeated).added_by == "learning_coach"
@@ -234,13 +239,36 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
 
 
 @pytest.mark.parametrize(
-    ("name", "language", "greeting"),
+    (
+        "name",
+        "language",
+        "greeting",
+        "english_meaning",
+        "sinhala_meaning",
+        "pronunciation",
+    ),
     [
-        ("Russian", "ru", "Здравствуйте"),
-        ("Chinese", "zh", "你好"),
+        (
+            "Russian",
+            "ru",
+            "Здравствуйте",
+            "Hello! What is your name?",
+            "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+            "Zdravstvuyte! Kak vas zovut?",
+        ),
+        (
+            "Chinese",
+            "zh",
+            "你好",
+            "Hello! What is your name?",
+            "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+            "Nǐ hǎo! Nǐ jiào shénme míngzi?",
+        ),
     ],
 )
-def test_guided_quests_use_the_workers_selected_language(journey_setup, name, language, greeting):
+def test_guided_quests_include_meanings_in_the_workers_selected_language(
+    journey_setup, name, language, greeting, english_meaning, sinhala_meaning, pronunciation
+):
     client, _, intake, _ = journey_setup
     state = intake.start(
         f"I am a driver for 8 years in Kandy. I know the local routes well. No {name} yet.",
@@ -255,3 +283,7 @@ def test_guided_quests_use_the_workers_selected_language(journey_setup, name, la
     )
     assert response.status_code == 200
     assert greeting in response.json()["agent_text"]
+    details = client.get(f"/sessions/{response.json()['session_id']}").json()
+    assert details["turns"][0]["english_meaning"] == english_meaning
+    assert details["turns"][0]["sinhala_meaning"] == sinhala_meaning
+    assert details["turns"][0]["pronunciation"] == pronunciation

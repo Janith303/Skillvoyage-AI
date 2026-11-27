@@ -63,9 +63,12 @@ The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding
 
 After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
 
+- The app language toggle supports English and Sinhala. The career journey interface and built-in level/quest descriptions are translated; custom profile details and coach-generated messages remain in their original language.
 - `GET /onboarding/{id}/journey` returns unlocked levels, individual quests, exam eligibility/reasons, scores, badges, weak areas, and the saved next step.
 - `POST /sessions` accepts `kind: quest` and an optional `roadmap_item_id`, or `kind: exam` and `level`. Existing unfinished activities resume rather than creating duplicates. Higher levels require the preceding level assessments; quest ownership and readiness are checked on the server.
 - Typed assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. Voice input is available only in practice quests; the Speech Coach assesses the recognized transcript, not the original audio.
+- In practice quests, each AI customer line stays in the target language and includes a saved pronunciation plus English and Sinhala meanings. The app language toggle chooses which meaning is shown; the original target-language line is still the only text sent to speech playback. Exams remain translation-free and pronunciation-free.
+- Speech Coach feedback on activity answers follows the selected app language (English or Sinhala), rather than switching based on the worker profile.
 - In guided mode, assessments are practice only: they can unlock the preview path, but never issue badges or update verified language levels. With a configured model, the existing examiner, rubric, pass mark, badge expiry, and retake rules apply.
 - `POST /onboarding/{id}/coach` accepts `message`. The scoped agent reads the current job/language/level and weak areas, recommends an available quest, and can add explicitly requested suitable repeat practice. Its tools cannot grant badges or insert locked advanced quests. Coaching history is saved.
 
@@ -223,5 +226,5 @@ The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` handles sessio
 
 1. **Login:** none for now, or a simple pick-a-profile screen for the demo?
 2. **Voice:** practice quests use browser recording and configured Gemini/Groq speech-to-text. Timed exams remain typed so transcription time cannot affect their deadline.
-3. **Language of the app itself:** English only for now, or also Sinhala and Tamil for the screens?
+3. **Additional app languages:** should Tamil be added after English and Sinhala?
 4. **Demo data:** do judges see the seeded workers, or should they be able to create a new worker?
