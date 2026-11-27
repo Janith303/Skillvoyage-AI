@@ -17,6 +17,7 @@ from skillvoyage.services.journey import JourneyService
 from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_admin
 
 
 @pytest.fixture
@@ -37,6 +38,7 @@ def journey_setup():
     )
     assert state["stage"] == "ready"
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_admin(client, ctx)
         yield client, ctx, intake, state
     db.close()
 
@@ -232,6 +234,7 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
     _, ctx, intake, state = journey_setup
     intake.live = True  # Scripted grading exercises the real certification path without a provider.
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_admin(client, ctx)
         for level in (1, 2, 3):
             for item in ctx.repos.roadmap.list(state["worker_id"], TargetLanguage.GERMAN):
                 if int(item.level) == level:

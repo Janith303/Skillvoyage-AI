@@ -24,6 +24,32 @@ SttKind = Literal["chat", "whisper"]
 
 
 @dataclass(frozen=True, slots=True)
+class WebSettings:
+    """Browser identity settings shared by the local worker and tourist sites."""
+
+    allowed_origins: tuple[str, ...] = (
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:5174",
+    )
+    secure_cookies: bool = False
+
+    @classmethod
+    def from_env(cls) -> Self:
+        """Use explicit production origins and HTTPS cookies when configured."""
+        load_dotenv()
+        defaults = cls()
+        origins = os.getenv("WEB_ALLOWED_ORIGINS", ",".join(defaults.allowed_origins))
+        return cls(
+            allowed_origins=tuple(
+                origin.strip() for origin in origins.split(",") if origin.strip()
+            ),
+            secure_cookies=os.getenv("WEB_SECURE_COOKIES", "0") == "1",
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class RankingWeights:
     """Weights of the four ranking factors; they must sum to 1."""
 

@@ -40,6 +40,8 @@ class BookingService:
         tourist_name: str,
         language: TargetLanguage,
         message: str,
+        *,
+        tourist_account_id: int | None = None,
     ) -> BookingRequest:
         """A tourist asks a guide for a trip.
 
@@ -56,7 +58,9 @@ class BookingService:
         if not text or len(text) > _MAX_MESSAGE:
             msg = f"Please describe your trip (up to {_MAX_MESSAGE} characters)."
             raise ValidationError(msg)
-        return self._repos.booking_requests.add(worker_id, name, language, text, self._clock())
+        return self._repos.booking_requests.add(
+            worker_id, name, language, text, self._clock(), tourist_account_id
+        )
 
     def get(self, booking_id: int) -> BookingRequest:
         """Read one booking."""

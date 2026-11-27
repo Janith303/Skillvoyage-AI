@@ -1,0 +1,199 @@
+/* Account spaces extend the tourist site's warm paper, forest green and terracotta palette. */
+.account-auth, .member-layout { --account-green: #235c47; --account-ink: #253c31; --account-muted: #727b72; --account-paper: #fffefa; --account-line: #e8e9df; --account-orange: #e67c36; }
+.account-auth { display: grid; grid-template-columns: 1fr 1fr; max-width: 1120px; min-height: 650px; margin: 32px auto 65px; border: 1px solid var(--account-line); border-radius: 24px; overflow: hidden; background: var(--account-paper); box-shadow: 0 18px 60px #29483109; color: var(--account-ink); }
+.account-auth-story { display: flex; flex-direction: column; align-items: flex-start; padding: 64px 48px 38px; background: linear-gradient(180deg,#163e31e8 0%,#173e32a6 55%,#173e32ed 100%), url('/images/trust-guide-exact-mountain-photo.png') center / cover; color: #fff; }
+.account-kicker { display: block; font-size: 10px; letter-spacing: .15em; font-weight: 750; color: #7b896e; line-height: 1.6; }
+.account-auth-story .account-kicker { color: #e3d9b3; }
+.account-auth-story h1 { color: #fff; font-family: Georgia, serif; font-weight: 400; font-size: clamp(34px,3.6vw,51px); letter-spacing: -.035em; line-height: 1.13; margin: 25px 0; }
+.account-auth-story > p { font-size: 15px; max-width: 330px; color: #e0e9dc; line-height: 1.8; }
+.account-story-note { display: flex; gap: 16px; padding-top: 60px; margin-top: auto; }
+.account-story-note > span { color: #eab77d; font-size: 36px; }
+.account-story-note strong { font-size: 13px; font-weight: 600; }
+.account-story-note p { font-size: 12px; color: #d2dfcf; line-height: 1.7; max-width: 260px; margin: 7px 0 0; }
+.account-auth-card { padding: 49px 47px 34px; }
+.account-auth-card h2 { font-family: Georgia, serif; font-size: 30px; font-weight: 500; letter-spacing: -.03em; margin: 10px 0; }
+.account-muted { color: var(--account-muted); font-size: 13px; line-height: 1.7; }
+.account-form { display: grid; gap: 18px; margin-top: 26px; }
+.account-form label { display: flex; flex-direction: column; gap: 8px; color: var(--account-ink, #253c31); font-size: 12px; font-weight: 600; }
+.account-form input, .account-form textarea, .admin-filters input, .admin-filters select, .admin-worker-link select { width: 100%; border: 1px solid var(--account-line, #e5e7df); background: #fff; padding: 12px 14px; border-radius: 8px; color: var(--account-ink, #253c31); font: inherit; font-size: 14px; min-width: 0; box-sizing: border-box; }
+.account-form input:focus, .account-form textarea:focus { outline: 2px solid #8bad91; outline-offset: 2px; }
+.account-form input[readonly] { background: #f5f5ef; color: #727a70; }
+.account-form small { font-weight: 400; font-size: 11px; color: var(--account-muted, #727b72); }
+.account-form textarea { resize: vertical; }
+.account-primary { border: 0; border-radius: 8px; background: var(--account-green, #235c47); color: white; padding: 13px 24px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 44px; text-decoration: none; text-align: center; }
+.account-primary:hover { filter: brightness(1.1); }
+.account-primary:disabled { opacity: .55; cursor: wait; }
+.account-role-picker { display: flex; gap: 8px; padding: 0; border: 0; margin: 0; }
+.account-role-picker legend { font-size: 12px; font-weight: 600; margin-bottom: 9px; }
+.account-role-picker button { flex: 1; border: 1px solid #e3e5da; border-radius: 7px; padding: 11px; background: #fbfbf7; color: #6a7567; cursor: pointer; font: inherit; font-size: 12px; }
+.account-role-picker button[aria-pressed=true] { border-color: #306c50; color: #285f45; background: #edf4eb; box-shadow: inset 0 0 0 1px #306c50; }
+.account-auth-switch { text-align: center; font-size: 12px; color: var(--account-muted); margin-top: 22px; }
+.account-auth-switch a { color: var(--account-green); font-weight: 700; margin-left: 5px; }
+.account-fine-print { font-size: 10px; line-height: 1.8; text-align: center; color: var(--account-muted); border-top: 1px solid var(--account-line); padding-top: 18px; margin-top: 22px; }
+.account-error { color: #a43b32; font-size: 12px; padding: 10px 12px; background: #fff1eb; border-radius: 7px; margin: 0; }
+.account-state { padding: 80px 20px; text-align: center; color: #697769; }
+.account-state button { margin: 15px; }
+.guide-login-link { color: #3e5c47; font-size: 12px; white-space: nowrap; font-weight: 600; text-decoration: none; }
+.header-cta .btn-secondary { display: inline-flex; }
+.header-profile { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 600; color: #264631; text-decoration: none; padding: 7px 12px 7px 7px; border: 1px solid #dbe3d4; border-radius: 30px; background: #fffdf8; }
+.header-profile > span:first-child { display: grid; place-items: center; width: 31px; height: 31px; background: #e5eddd; border-radius: 50%; }
+.member-layout { display: grid; grid-template-columns: 215px minmax(0,1fr); gap: 36px; margin: 30px 0 60px; color: var(--account-ink); }
+.member-sidebar { padding: 22px 0; border-right: 1px solid #e5e8db; display: flex; flex-direction: column; min-height: 680px; }
+.member-back { font-size: 11px; color: #89917f; text-decoration: none; padding-left: 19px; margin-bottom: 35px; }
+.member-identity { padding: 0 25px 27px; }
+.member-avatar { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: #386147; background: #e6eddc; font-family: Georgia, serif; font-size: 29px; border: 4px solid #f5f7ee; }
+.member-identity h2 { font-family: Georgia, serif; font-size: 21px; margin: 14px 0 7px; font-weight: 500; overflow-wrap: anywhere; }
+.member-role { text-transform: uppercase; font-size: 9px; letter-spacing: .12em; color: #8b967f; }
+.member-nav { display: grid; gap: 6px; padding-right: 16px; }
+.member-nav a { display: flex; gap: 13px; align-items: center; text-decoration: none; color: #76826e; padding: 13px 18px; border-radius: 0 7px 7px 0; font-size: 14px; }
+.member-nav a span { font-size: 12px; }
+.member-nav a.active { color: #2d6348; background: #eaf0e1; font-weight: 650; box-shadow: inset 3px 0 #3d6e4c; }
+.member-nav a:hover { background: #f0f3e9; }
+.member-sidebar-bottom { padding: 20px; margin-top: auto; }
+.member-sidebar-bottom p { font-family: Georgia, serif; color: #98a18c; line-height: 1.7; font-size: 13px; font-style: italic; }
+.member-sidebar-bottom button { border: 0; background: none; color: #7b826e; padding: 10px 0; font: inherit; font-size: 12px; cursor: pointer; }
+.member-main { min-width: 0; padding-top: 19px; display: flex; flex-direction: column; gap: 26px; }
+.member-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.member-page-heading h1 { font-family: Georgia, serif; font-weight: 400; font-size: 34px; letter-spacing: -.025em; margin: 8px 0; }
+.member-page-heading p { font-size: 12px; color: #8a9282; line-height: 1.7; margin: 0; }
+.member-small-tag { border: 1px solid #e4e7d9; border-radius: 6px; color: #929a86; font-size: 10px; padding: 7px 10px; white-space: nowrap; }
+.member-welcome { border-radius: 14px; padding: 35px; min-height: 240px; display: flex; align-items: center; background: linear-gradient(90deg,#edf0df 18%,#edf0dfed 45%,#edf0df08 83%),url('/images/trust-guide-exact-mountain-photo.png') right 45% / 65% auto; overflow: hidden; }
+.member-welcome > div { max-width: 400px; }
+.member-welcome-label { font-size: 9px; letter-spacing: .15em; color: #84936a; }
+.member-welcome h2 { font-family: Georgia, serif; font-weight: 400; font-size: 31px; margin: 14px 0; }
+.member-welcome p { font-size: 12px; color: #879272; line-height: 1.8; max-width: 300px; margin-bottom: 22px; }
+.member-welcome .btn { font-size: 11px; }
+.member-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 17px; }
+.member-stats > div { position: relative; background: #fffefa; border: 1px solid #e7e9dc; padding: 20px 23px; border-radius: 10px; }
+.member-stats span { position: absolute; top: 23px; right: 22px; color: #a2af8c; font-size: 20px; }
+.member-stats strong { display: block; font-family: Georgia, serif; font-size: 29px; font-weight: 400; margin-bottom: 9px; }
+.member-stats p { color: #8b937f; font-size: 10px; margin: 0; }
+.member-card { padding: 28px; background: var(--account-paper); border: 1px solid var(--account-line); border-radius: 13px; }
+.member-card h2 { font-family: Georgia, serif; font-size: 22px; font-weight: 400; margin: 7px 0; }
+.member-section-title { display: flex; justify-content: space-between; gap: 15px; align-items: center; }
+.member-section-title p { font-size: 12px; line-height: 1.7; color: #8a9282; max-width: 480px; }
+.profile-form, .learning-profile-form { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; }
+.profile-form-wide, .profile-save { grid-column: 1/-1; }
+.profile-save { display: flex; align-items: center; gap: 15px; flex-wrap: wrap; }
+.member-success { font-size: 12px; color: #39704e; }
+.member-next { display: flex; justify-content: space-between; align-items: center; gap: 22px; background: #f5f6ed; }
+.member-next p { font-size: 12px; line-height: 1.8; color: #8b947e; max-width: 420px; }
+.member-next a { white-space: nowrap; font-size: 11px; }
+.member-tabs { display: flex; gap: 25px; border-bottom: 1px solid #e1e5d6; overflow-x: auto; }
+.member-tabs button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 12px 1px 15px; color: #8b937e; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.member-tabs button[aria-selected=true] { color: #3b6547; border-color: #3b6547; font-weight: 600; }
+.member-verification { display: inline-block; background: #f2eedf; border: 1px solid #e4ddc4; color: #968444; padding: 7px 11px; border-radius: 6px; font-size: 10px; white-space: nowrap; }
+.member-verification.is-verified { background: #edf3e6; color: #4c794a; border-color: #d9e5ce; }
+.guide-learning-banner { background: #ecf0e0; padding: 30px; border: 1px solid #e2e7d3; border-radius: 14px; display: flex; justify-content: space-between; align-items: center; gap: 25px; }
+.guide-learning-banner h2 { font-family: Georgia,serif; font-size: 26px; font-weight: 400; margin: 12px 0; }
+.guide-learning-banner p { font-size: 12px; color: #819170; line-height: 1.8; max-width: 490px; }
+.guide-learning-banner .row { margin-top: 20px; flex-wrap: wrap; }
+.guide-learning-banner .btn { font-size: 11px; }
+.guide-learning-symbol { font-size: 100px; color: #b2c09b; padding: 10px; }
+.member-notice { background: #f6f2e5; border: 1px solid #e9e1c9; padding: 15px; border-radius: 9px; font-size: 12px; line-height: 1.8; color: #8b7d54; }
+.guide-signin-note { padding: 20px 0; font-size: 13px; line-height: 1.8; }
+.guide-signin-note h3 { font-family: Georgia,serif; font-size: 23px; font-weight: 400; }
+.guide-signin-note .btn { margin-top: 15px; }
+.admin-filters { display: flex; gap: 12px; margin: 20px 0; }
+.admin-filters input { flex: 1; }
+.admin-filters select { max-width: 160px; }
+.admin-person { padding: 22px 0; border-top: 1px solid #e9ecdf; }
+.admin-person-heading { display: flex; gap: 12px; align-items: center; }
+.admin-person-heading > div { min-width: 0; }
+.admin-person-heading > .status { flex-shrink: 0; }
+.member-avatar.small { width: 41px; height: 41px; font-size: 19px; border-width: 2px; flex-shrink: 0; }
+.admin-person-heading h3 { font-size: 14px; margin: 0 0 6px; }
+.admin-person-heading p { font-size: 11px; color: #8a9380; margin: 0; overflow-wrap: anywhere; }
+.admin-person-heading > .status { margin-left: auto; }
+.admin-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 15px; }
+.admin-actions .btn { font-size: 10px; padding: 9px 13px; }
+.admin-guide-info { display: flex; gap: 15px; flex-wrap: wrap; align-items: center; font-size: 11px; color: #839375; margin: 14px 0; }
+.admin-worker-link { font-size: 10px; color: #8b947d; display: grid; gap: 6px; margin-left: auto; max-width: 100%; }
+.admin-worker-link select { padding: 8px 10px; font-size: 11px; }
+.admin-table-wrap { overflow-x: auto; }
+.admin-table { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; margin-top: 20px; }
+.admin-table td, .admin-table th { padding: 16px 12px; border-bottom: 1px solid #e8ebdf; white-space: nowrap; }
+.admin-table th { color: #87937c; font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .04em; }
+.admin-table small { display: block; color: #9aa58e; padding-top: 6px; }
+.verified-filter { border-bottom: 1px solid #e8eadf; padding-bottom: 16px; }
+.admin-guide-section { display: grid; gap: 22px; }
+.admin-guide-intro > p { font-size: 13px; color: #75826c; line-height: 1.8; max-width: 650px; margin-top: 12px; }
+.admin-guide-toolbar { display: grid; grid-template-columns: 140px minmax(120px,1fr) 150px; gap: 15px; margin-top: 24px; }
+.admin-guide-toolbar label, .admin-verification-form label { display: grid; align-content: start; gap: 8px; font-size: 11px; color: #728368; }
+.admin-guide-toolbar input, .admin-guide-toolbar select, .admin-verification-form select, .admin-verification-form textarea { min-width: 0; width: 100%; padding: 11px 13px; border: 1px solid #e0e6d6; border-radius: 8px; background: #fff; font: inherit; font-size: 13px; color: #304d3c; }
+.admin-guide-card-heading { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.admin-guide-card-heading h3 { margin-bottom: 6px; font-size: 17px; }
+.admin-guide-card-heading p { color: #88927e; font-size: 11px; }
+.admin-guide-card-heading .member-verification { margin-left: auto; }
+.admin-guide-summary { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 11px; color: #88947b; margin: 20px 0; }
+.admin-guide-summary span { overflow-wrap: anywhere; }
+.admin-verification-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; border-top: 1px solid #e6eadc; padding-top: 20px; }
+.admin-verification-reason, .admin-verification-actions { grid-column: 1/-1; }
+.admin-verification-form textarea { resize: vertical; }
+.admin-verification-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.admin-verification-actions .btn { font-size: 12px; }
+.admin-verification-actions a { font-size: 11px; margin-left: auto; }
+.admin-verification-note { font-size: 10px; line-height: 1.8; color: #89927d; margin: 17px 0 12px; }
+.admin-verification-history { border-top: 1px solid #e8ecdf; padding-top: 15px; margin-top: 17px; }
+.admin-verification-history summary { font-size: 12px; color: #5f7753; cursor: pointer; }
+.admin-verification-history ol { list-style: none; margin: 15px 0 0; padding: 0; }
+.admin-verification-history li { border-left: 2px solid #dce7cf; padding: 4px 15px 17px; font-size: 12px; }
+.admin-verification-history li strong, .admin-verification-history li span { display: block; }
+.admin-verification-history li span { font-size: 10px; color: #94a087; margin: 6px 0; }
+.admin-verification-history li p { color: #738469; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .admin-guide-toolbar, .admin-verification-form { grid-template-columns: 1fr; } .admin-guide-card-heading .member-verification { margin-left: 0; } .admin-verification-actions a { margin-left: 0; } }
+@media (max-width: 1100px) {
+  .topbar-inner { flex-wrap: wrap; gap: 14px; padding-top: 15px; padding-bottom: 15px; }
+  .header-cta { margin-left: auto; }
+  .member-layout { gap: 24px; grid-template-columns: 185px minmax(0,1fr); }
+  .member-stats > div { padding: 18px; }
+}
+@media (max-width: 760px) {
+  .shell:has(.member-layout) .topbar-inner { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px; }
+  .shell:has(.member-layout) .topbar .nav { grid-column: 1/-1; grid-row: 2; }
+  .shell:has(.member-layout) .topbar .nav a { padding: 6px 8px; font-size: 12px; }
+  .shell:has(.member-layout) .topbar .nav .nav-link-button { display: none; }
+  .shell:has(.member-layout) .header-cta { grid-column: 2; grid-row: 1; }
+  .shell:has(.member-layout) .header-cta .guide-login-link { display: none; }
+  .shell:has(.member-layout) .header-profile { padding: 5px; }
+  .shell:has(.member-layout) .header-profile > span:last-child { display: none; }
+  .account-auth { grid-template-columns: 1fr; margin: 15px auto 35px; }
+  .account-auth-story { padding: 32px 28px; min-height: 230px; }
+  .account-auth-story h1 { font-size: 36px; margin: 16px 0; }
+  .account-auth-story > p { font-size: 13px; max-width: 420px; margin-bottom: 0; }
+  .account-story-note { display: none; }
+  .account-auth-card { padding: 30px 26px; }
+  .member-layout { display: flex; flex-direction: column; margin-top: 15px; gap: 12px; }
+  .member-sidebar { border: 0; border-bottom: 1px solid #e2e7d6; min-height: 0; padding: 8px 0 0; }
+  .member-back, .member-sidebar-bottom p, .member-identity { display: none; }
+  .member-nav { display: flex; overflow-x: auto; gap: 4px; padding: 0; }
+  .member-nav a { border-radius: 7px 7px 0 0; white-space: nowrap; padding: 12px; gap: 6px; }
+  .member-nav a span { font-size: 11px; }
+  .member-nav a.active { box-shadow: inset 0 -2px #3d6e4c; }
+  .member-sidebar-bottom { padding: 0 10px; align-self: flex-end; }
+  .member-sidebar-bottom button { font-size: 10px; }
+  .member-main { padding-top: 0; gap: 20px; }
+  .member-page-heading { align-items: flex-start; flex-wrap: wrap; }
+  .member-page-heading h1 { font-size: 30px; }
+  .member-page-heading .btn { font-size: 11px; }
+  .member-page-heading > .member-small-tag { display: none; }
+  .member-welcome { padding: 25px; background-size: cover; }
+  .member-welcome h2 { font-size: 27px; }
+  .member-stats { gap: 8px; }
+  .member-stats > div { padding: 17px 12px; }
+  .member-stats strong { font-size: 26px; }
+  .member-stats p { font-size: 9px; line-height: 1.5; }
+  .member-stats span { position: static; float: right; font-size: 15px; }
+  .member-card { padding: 21px; }
+  .profile-form { grid-template-columns: 1fr; }
+  .member-next { flex-direction: column; align-items: flex-start; }
+  .member-tabs { gap: 20px; }
+  .guide-learning-banner { padding: 23px; }
+  .guide-learning-symbol { display: none; }
+  .guide-learning-banner h2 { font-size: 24px; }
+  .member-section-title > .member-small-tag { display: none; }
+  .admin-person-heading > .status { font-size: 9px; }
+  .header-cta { gap: 9px; }
+  .header-cta .btn { padding: 9px 12px; font-size: 11px; }
+  .guide-login-link { font-size: 10px; }
+}

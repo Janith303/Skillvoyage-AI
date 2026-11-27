@@ -1,6 +1,6 @@
 """Exam grading and badge issuing.
 
-``ExamService.grade`` is the single place a badge can be created.
+``ExamService.grade`` is the exam-earned badge path. Explicit admin approvals are separate.
 """
 
 from collections.abc import Callable, Mapping

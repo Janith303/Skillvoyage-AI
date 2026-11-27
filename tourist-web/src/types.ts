@@ -30,6 +30,7 @@ export interface SearchResult {
   job_description?: string | null;
   town: string;
   verified_level: number;
+  verification_source?: "exam" | "admin";
   score: number;
   strengths: string[];
   strengths_status: "confirmed" | "self-described";
@@ -38,7 +39,8 @@ export interface SearchResult {
 export interface GuideBadge {
   language: Language;
   level: number;
-  score: number;
+  score: number | null;
+  source?: "exam" | "admin";
   expires: string;
 }
 
@@ -46,6 +48,9 @@ export interface GuideState {
   worker: Guide;
   roadmap: unknown[];
   badges: GuideBadge[];
+  bio?: string;
+  strengths?: string[];
+  strengths_status?: string;
 }
 
 export interface Booking {

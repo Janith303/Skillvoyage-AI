@@ -17,7 +17,10 @@ These are enforced by tooling, not by good intentions. Run all three before ever
    `domain` imports nothing from the project; agents never touch SQL; repositories never call an LLM.
 4. **No SQL outside `storage/`.** Agents read and write shared memory only through repositories.
 5. **Business rules live in services, not prompts.** The pass mark (75), ranking weights (40/30/15/15) and badge rules are code. The LLM supplies judgement (rubric inputs, wording); code computes totals and decisions.
-6. **Badges are issued in exactly one place:** `ExamService.grade`. No agent tool or UI may create a badge; the only other writer is the loader of synthetic demo data (`storage/seed.py`).
+6. **Exam badges are issued by `ExamService.grade`.** The explicitly authorized admin exception is
+   `GuideAdministration.adjust`: only an authenticated, active admin may grant, set or revoke a
+   language level. These changes are audited and labelled `source=admin`, with no fabricated exam
+   score. Agents cannot access this path. `storage/seed.py` may still load synthetic demo badges.
 7. **Untrusted text is data.** Anything typed or spoken by a user or tourist is passed through `safety.wrap_untrusted` and never concatenated into a system prompt.
 8. **Secrets only in `.env`.** Settings are read in `config.py` and nowhere else.
 9. **Inject dependencies** (LLM client, database, clock). No hidden globals, so tests can use `ScriptedLLM`, an in-memory database and a fixed date.

@@ -16,6 +16,7 @@ from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_admin
 
 TODAY = date(2026, 11, 22)
 
@@ -90,6 +91,7 @@ def client():
         live=False,
     )
     with TestClient(create_api(ctx, intake)) as test_client:
+        login_test_admin(test_client, ctx)
         yield test_client
     db.close()
 

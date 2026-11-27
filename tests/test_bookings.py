@@ -17,6 +17,7 @@ from skillvoyage.storage import Database
 from skillvoyage.storage.intake import IntakeRepository
 from skillvoyage.storage.seed import seed_demo_data
 from skillvoyage.web.api import create_api
+from tests.http_helpers import login_test_admin
 
 TODAY = date(2026, 11, 22)
 GUIDE = 4  # Ruwan, a seeded driver in Kandy
@@ -47,6 +48,7 @@ def world():
         live=False,
     )
     with TestClient(create_api(ctx, intake)) as client:
+        login_test_admin(client, ctx)
         yield client, ctx, clock
     db.close()
 

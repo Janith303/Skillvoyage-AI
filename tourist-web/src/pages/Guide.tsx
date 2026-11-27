@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, ApiError, rememberBooking } from "../api";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, ApiError } from "../api";
+import { useAuth } from "../auth";
 import VerifiedBadge from "../components/VerifiedBadge";
 import { LANGUAGE_LABELS, type GuideState, type Language } from "../types";
 
@@ -9,6 +10,7 @@ const MAX_MESSAGE = 500;
 
 /** One guide: their verified badges, and a request for a trip that the guide still has to accept. */
 export default function Guide() {
+  const { user } = useAuth();
   const { guideId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -18,7 +20,6 @@ export default function Guide() {
 
   const [guide, setGuide] = useState<GuideState | null>(null);
   const [error, setError] = useState("");
-  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
@@ -37,8 +38,7 @@ export default function Guide() {
     setSending(true);
     setError("");
     try {
-      const booking = await api.requestBooking({ worker_id: id, tourist_name: name.trim(), language, message: message.trim() });
-      rememberBooking(booking.id);
+      await api.requestBooking({ worker_id: id, tourist_name: user?.name ?? "", language, message: message.trim() });
       navigate("/trips");
     } catch (reason) {
       setError(reason instanceof ApiError ? reason.message : "Your request couldn't be sent. Please try again.");
@@ -64,11 +64,12 @@ export default function Guide() {
               <p className="muted capitalize">{guide.worker.job_description || guide.worker.job} · {guide.worker.town}</p>
             </div>
           </div>
-          <h2 className="section-title">Verified in {LANGUAGE_LABELS[language]}</h2>
+          <h2 className="section-title">{badges.length ? "Verified in" : "Learning"} {LANGUAGE_LABELS[language]}</h2>
+          {guide.bio && <p>{guide.bio}</p>}
           {badges.length > 0 ? (
             <div className="stack-sm">
               {badges.map((badge) => (
-                <VerifiedBadge key={`${badge.language}-${badge.level}`} language={badge.language} level={badge.level} expires={badge.expires} />
+                <VerifiedBadge key={`${badge.language}-${badge.level}`} language={badge.language} level={badge.level} expires={badge.expires} source={badge.source} />
               ))}
             </div>
           ) : (
@@ -80,21 +81,21 @@ export default function Guide() {
       <aside className="card request">
         <h2 className="section-title">Request a trip</h2>
         <p className="muted small">Nothing is confirmed until {guide.worker.name} accepts.</p>
-        <form className="stack" onSubmit={submit}>
+        {!user ? <div className="guide-signin-note"><h3>Make this journey yours.</h3><p>Sign in to request a trip and keep all your bookings together.</p><Link className="btn btn-primary btn-block" to={`/login?next=${encodeURIComponent(`/guides/${id}?language=${language}`)}`}>Sign in to book →</Link><p className="small">New here? <Link to={`/signup?next=${encodeURIComponent(`/guides/${id}?language=${language}`)}`}>Create an account</Link></p></div> : user.role !== "tourist" ? <p className="member-notice">Trip requests are made from traveller accounts. You’re signed in as a {user.role}.</p> : <form className="stack" onSubmit={submit}>
           <label className="field">
             <span>Your name</span>
-            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={60} required />
+            <input value={user.name} readOnly />
           </label>
           <label className="field">
             <span>Describe your trip</span>
             <textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={MAX_MESSAGE} rows={5} required />
             <span className="counter">{message.length}/{MAX_MESSAGE}</span>
           </label>
-          <button className="btn btn-primary btn-block" type="submit" disabled={sending || !name.trim() || !message.trim() || badges.length === 0}>
+          <button className="btn btn-primary btn-block" type="submit" disabled={sending || !message.trim() || badges.length === 0}>
             {sending ? "Sending…" : "Send request"}
           </button>
           {error && <p className="alert" role="alert">{error}</p>}
-        </form>
+        </form>}
       </aside>
     </div>
   );

@@ -225,6 +225,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
     ? t(JOB_KEYS[profile.job] ?? "journey.defaultJob")
     : t("journey.defaultJob"));
   const homeUrl = `/worker?conversation=${encodeURIComponent(conversation.id)}#main-content`;
+  const adminLabel = lang === "si" ? "පරිපාලක අනුමැතිය" : "Admin approved";
 
   function levelText(level: number, field: "title" | "goal", value: string) {
     const keys = LEVEL_KEYS[level];
@@ -350,7 +351,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
               {journey.levels.map((level) => {
                 const isCurrent = level.level === journey.current_level;
                 const isSelected = current?.level === level.level;
-                const status = level.passed ? copy.completed : !level.unlocked ? copy.locked : isCurrent ? copy.current : t("journey.readyExplore");
+                const status = level.admin_approved ? adminLabel : level.passed ? copy.completed : !level.unlocked ? copy.locked : isCurrent ? copy.current : t("journey.readyExplore");
                 return (
                   <li className={`career-level-item${isCurrent ? " is-current" : ""}${level.passed ? " is-complete" : ""}${!level.unlocked ? " is-locked" : ""}${isSelected ? " is-selected" : ""}`} key={level.level}>
                     <button
@@ -385,7 +386,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
                   <p>{levelText(current.level, "goal", current.goal)}</p>
                 </div>
                 <span className={`career-level-status${current.passed ? " is-passed" : current.unlocked ? " is-ready" : " is-locked"}`}>
-                  {current.passed ? t("journey.levelPassed") : current.unlocked ? t("journey.readyExplore") : t("journey.comingNext")}
+                  {current.admin_approved ? adminLabel : current.passed ? t("journey.levelPassed") : current.unlocked ? t("journey.readyExplore") : t("journey.comingNext")}
                 </span>
               </div>
               {!current.unlocked && <p className="career-level-lock"><Icon name="lock" />{reasonText(current.lock_reason)}</p>}
@@ -421,7 +422,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
                 <div className="assessment-copy">
                   <p className="career-section-kicker">{current.level === 3 ? t("journey.finalMilestone") : t("journey.proveProgress")}</p>
                   <h2 id="assessment-title">{lang === "si" ? t(current.level === 3 ? "journey.finalExamTitle" : "journey.examTitle", { level: String(current.level) }) : current.exam.title}</h2>
-                  <p>{current.exam.passed ? (journey.practice ? t("journey.practicePassed") : t("journey.badgeEarned")) : current.exam.session_id ? t("journey.assessmentInProgress") : current.exam.available ? t("journey.freshSituation") : reasonText(current.exam.reason)}</p>
+                  <p>{current.admin_approved ? adminLabel : current.exam.passed ? (journey.practice ? t("journey.practicePassed") : t("journey.badgeEarned")) : current.exam.session_id ? t("journey.assessmentInProgress") : current.exam.available ? t("journey.freshSituation") : reasonText(current.exam.reason)}</p>
                   {current.exam.last_result?.score !== undefined && <span className="assessment-score">{t("journey.lastScore", { score: String(current.exam.last_result.score) })}</span>}
                 </div>
               </div>
@@ -436,7 +437,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
                 disabled={!!busy || current.exam.passed || (!current.exam.available && !current.exam.session_id)}
                 onClick={() => void openSession("exam", current.level)}
               >
-                {current.exam.passed ? t("journey.assessmentPassedButton") : busy === `exam-${current.level}` ? t("journey.opening") : current.exam.session_id ? t("journey.continueAssessment") : journey.practice ? t("journey.practiceAssessment") : t("journey.takeAssessment")}
+                {current.admin_approved ? adminLabel : current.exam.passed ? t("journey.assessmentPassedButton") : busy === `exam-${current.level}` ? t("journey.opening") : current.exam.session_id ? t("journey.continueAssessment") : journey.practice ? t("journey.practiceAssessment") : t("journey.takeAssessment")}
                 <Icon name="compass" />
               </button>
             </section>
@@ -445,7 +446,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
           {journey.path_complete && <section className="completion-card" aria-labelledby="completion-title">
             <Icon name="flag" />
             <h2 id="completion-title">{t("journey.nextChapterStarts")}</h2>
-            <p>{journey.practice ? t("journey.practicePathComplete") : t("journey.pathCompleteBody", { language })}</p>
+            <p>{journey.verification_source === "admin" ? `${adminLabel} · ${language}.` : journey.practice ? t("journey.practicePathComplete") : t("journey.pathCompleteBody", { language })}</p>
           </section>}
         </div>
 
@@ -472,7 +473,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
                   {journey.badges.map((badge) => (
                     <li key={`${badge.language}-${badge.level}-${badge.expires}-${badge.score}`}>
                       <span className="career-badge-icon"><Icon name="shield" /></span>
-                      <span><strong>{t("journey.level", { level: String(badge.level) })}</strong><small>{badge.score}/100 · {copy.badgeExpires} {badge.expires}</small></span>
+                      <span><strong>{t("journey.level", { level: String(badge.level) })}</strong><small>{badge.source === "admin" ? adminLabel : `${badge.score}/100`} · {copy.badgeExpires} {badge.expires_on ?? badge.expires}</small></span>
                     </li>
                   ))}
                 </ul>

@@ -8,6 +8,11 @@ Languages taught: German, Russian and Chinese. Explanations are planned in Sinha
 
 Rules for contributors: [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)
 
+Shared accounts, profile pages and role dashboards: [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
+Tourists create traveller accounts; workers create guide accounts. The same identity connects
+learning progress, verification and bookings across both sites. Bootstrap an administrator with
+`python -m skillvoyage.cli.create_admin` after setting `PYTHONPATH=src`.
+
 ## What is in the repo
 
 | Part | Folder | What it is |
@@ -16,7 +21,7 @@ Rules for contributors: [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md)
 | API | `src/skillvoyage/web/api.py` | One FastAPI app used by both websites |
 | Worker site | `frontend/` | React app: onboarding, roadmap, quests, exams (SkillVoyageAI) |
 | Tourist booking site | `tourist-web/` | React app: find a verified guide, request a trip, review (Trust Guide) |
-| Tests | `tests/` | 126 tests, all offline (no API key needed) |
+| Tests | `tests/` | Offline learning, account, booking and API checks (no API key needed) |
 
 The tourist site's name is set in one place, `tourist-web/src/brand.ts`.
 
@@ -194,6 +199,7 @@ with local knowledge, both websites, and a live Gemini run of interview, placeme
 - The coach is still too lenient on grammar errors in the calibration set.
 - The exam has not yet been run end to end with a live model.
 - Sinhala and Tamil output has not been checked by a native speaker.
-- Booking has no login, and requests are not translated for guides.
+- Account email verification and password recovery are not built yet; booking requests are not
+  translated for guides.
 - The local routes are unverified drafts until a local guide checks them.
 - The tourist site's name ("Trust Guide") should be checked as a trademark before launch.

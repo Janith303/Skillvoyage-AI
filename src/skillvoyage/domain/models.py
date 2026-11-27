@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import IntEnum, StrEnum
+from typing import Literal
 
 
 class TargetLanguage(StrEnum):
@@ -68,19 +69,21 @@ class LanguageProgress:
 
 @dataclass(frozen=True, slots=True)
 class Badge:
-    """A verified speaking badge. Only ``ExamService`` creates these."""
+    """Exam-earned or explicitly administrator-approved language verification."""
 
     id: int
     worker_id: int
     language: TargetLanguage
     level: SpeakingLevel
-    score: float
+    score: float | None
     issued_on: date
     expires_on: date
+    source: Literal["exam", "admin"] = "exam"
+    revoked: bool = False
 
     def is_active(self, on: date) -> bool:
         """Return True if the badge has not expired on the given date."""
-        return on <= self.expires_on
+        return not self.revoked and self.issued_on <= on <= self.expires_on
 
 
 @dataclass(frozen=True, slots=True)

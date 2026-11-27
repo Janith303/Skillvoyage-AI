@@ -33,6 +33,7 @@ class BookingRequestRepository:
                 None if row["responded_on_time"] is None else bool(row["responded_on_time"])
             ),
             reviewed=bool(row["reviewed"]),
+            tourist_account_id=row["tourist_account_id"],
         )
 
     def add(
@@ -42,12 +43,14 @@ class BookingRequestRepository:
         language: TargetLanguage,
         message: str,
         requested_on: date,
+        tourist_account_id: int | None = None,
     ) -> BookingRequest:
         """Insert a new request in the ``requested`` state."""
         cursor = self._db.execute(
             "INSERT INTO booking_requests "
-            "(worker_id, tourist_name, language, message, status, requested_on) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "(worker_id, tourist_name, language, message, status, requested_on, "
+            "tourist_account_id) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 worker_id,
                 tourist_name,
@@ -55,6 +58,7 @@ class BookingRequestRepository:
                 message,
                 BookingStatus.REQUESTED.value,
                 requested_on.isoformat(),
+                tourist_account_id,
             ),
         )
         return self.get(int(cursor.lastrowid or 0))
@@ -73,6 +77,23 @@ class BookingRequestRepository:
             "SELECT * FROM booking_requests WHERE worker_id = ? ORDER BY id DESC", (worker_id,)
         )
         return [self._from_row(r) for r in rows]
+
+    def list_for_tourist(self, account_id: int) -> list[BookingRequest]:
+        """Return only trips owned by this signed-in tourist."""
+        return [
+            self._from_row(row)
+            for row in self._db.query_all(
+                "SELECT * FROM booking_requests WHERE tourist_account_id = ? ORDER BY id DESC",
+                (account_id,),
+            )
+        ]
+
+    def list_all(self) -> list[BookingRequest]:
+        """List all bookings for the administrator."""
+        return [
+            self._from_row(row)
+            for row in self._db.query_all("SELECT * FROM booking_requests ORDER BY id DESC")
+        ]
 
     def set_status(
         self,

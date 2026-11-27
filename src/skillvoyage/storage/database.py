@@ -6,6 +6,33 @@ from contextlib import contextmanager
 from typing import Any
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('tourist', 'guide', 'admin')),
+    worker_id INTEGER UNIQUE REFERENCES workers(id),
+    enabled INTEGER NOT NULL DEFAULT 1,
+    listed INTEGER NOT NULL DEFAULT 1,
+    phone TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT '',
+    bio TEXT NOT NULL DEFAULT '',
+    created_on TEXT NOT NULL DEFAULT (date('now'))
+);
+CREATE TABLE IF NOT EXISTS account_sessions (
+    token_hash TEXT PRIMARY KEY,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    expires_at REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS worker_intakes (id TEXT PRIMARY KEY, state TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS account_intakes (
+    conversation_id TEXT PRIMARY KEY REFERENCES worker_intakes(id),
+    account_id INTEGER NOT NULL REFERENCES accounts(id)
+);
+CREATE TABLE IF NOT EXISTS login_attempts (key TEXT NOT NULL, attempted_at REAL NOT NULL);
+CREATE INDEX IF NOT EXISTS account_intakes_owner ON account_intakes(account_id);
+CREATE INDEX IF NOT EXISTS login_attempts_key ON login_attempts(key, attempted_at);
 CREATE TABLE IF NOT EXISTS workers (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
@@ -33,8 +60,23 @@ CREATE TABLE IF NOT EXISTS badges (
     level INTEGER NOT NULL CHECK (level BETWEEN 1 AND 3),
     score REAL NOT NULL,
     issued_on TEXT NOT NULL,
-    expires_on TEXT NOT NULL
+    expires_on TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'exam' CHECK (source IN ('exam', 'admin')),
+    revoked INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS guide_verification_events (
+    id INTEGER PRIMARY KEY,
+    worker_id INTEGER NOT NULL REFERENCES workers(id),
+    language TEXT NOT NULL,
+    admin_account_id INTEGER NOT NULL REFERENCES accounts(id),
+    previous_level INTEGER,
+    new_level INTEGER,
+    reason TEXT NOT NULL,
+    created_on TEXT NOT NULL,
+    expires_on TEXT
+);
+CREATE INDEX IF NOT EXISTS verification_history_worker ON guide_verification_events(worker_id, id);
 
 CREATE TABLE IF NOT EXISTS weak_areas (
     id INTEGER PRIMARY KEY,
@@ -126,6 +168,7 @@ CREATE TABLE IF NOT EXISTS booking_requests (
     id INTEGER PRIMARY KEY,
     worker_id INTEGER NOT NULL REFERENCES workers(id),
     tourist_name TEXT NOT NULL,
+    tourist_account_id INTEGER REFERENCES accounts(id),
     language TEXT NOT NULL,
     message TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('requested', 'accepted', 'declined', 'completed')),
@@ -149,6 +192,22 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        badge_columns = {row["name"] for row in self._conn.execute("PRAGMA table_info(badges)")}
+        if "source" not in badge_columns:
+            self._conn.execute("ALTER TABLE badges ADD COLUMN source TEXT NOT NULL DEFAULT 'exam'")
+        if "revoked" not in badge_columns:
+            self._conn.execute("ALTER TABLE badges ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0")
+        booking_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(booking_requests)")
+        }
+        if "tourist_account_id" not in booking_columns:
+            self._conn.execute(
+                "ALTER TABLE booking_requests ADD COLUMN "
+                "tourist_account_id INTEGER REFERENCES accounts(id)"
+            )
+        self._conn.execute(
+            "CREATE INDEX IF NOT EXISTS booking_tourist ON booking_requests(tourist_account_id)"
+        )
         worker_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(workers)").fetchall()
         }

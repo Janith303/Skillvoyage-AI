@@ -9,6 +9,14 @@ class ConfigurationError(SkillVoyageError):
     """Required configuration (for example an API key) is missing or invalid."""
 
 
+class AuthenticationError(SkillVoyageError):
+    """An active authenticated session is required."""
+
+
+class AuthorizationError(SkillVoyageError):
+    """The signed-in account does not own this resource or role."""
+
+
 class NotFoundError(SkillVoyageError):
     """A requested record does not exist."""
 

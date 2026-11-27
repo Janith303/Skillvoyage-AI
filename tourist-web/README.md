@@ -6,6 +6,12 @@ accepts or declines requests and marks trips complete.
 
 It uses the same API as the worker app (`src/skillvoyage/web/api.py`).
 
+Accounts, ownership, guide linking and admin setup: [../docs/ACCOUNTS.md](../docs/ACCOUNTS.md).
+`/signup` and `/login` serve travellers and guides; `/profile` contains personal settings,
+`/trips` contains account-owned current/past bookings, `/guide-dashboard` contains the signed-in
+guide's inbox, and `/admin` provides account and listing controls. The old `/guide-inbox` route
+redirects to the guide dashboard. Use `VITE_WORKER_URL` for deployed cross-site links.
+
 ## Run it
 
 Start the API first, from the project folder:
@@ -34,6 +40,5 @@ The site calls the API through `/api`, which Vite forwards to port 8000, so no C
 
 ## Not built yet
 
-- **Logins.** Bookings are remembered in this browser, and the guide inbox asks you to pick your name.
+- **Email verification and password recovery.** Accounts currently use email/password sign-in.
 - **Translation.** Requests are not yet translated into Sinhala or Tamil for the guide.
-- **Styling.** The look is deliberately plain for now.
