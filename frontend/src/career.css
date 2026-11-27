@@ -56,9 +56,10 @@
 }
 
 .career-layout {
+  --sidebar-width: 230px;
   display: grid;
   min-height: 100%;
-  grid-template-columns: 230px minmax(0, 1fr) 310px;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) 310px;
   grid-template-rows: auto auto;
   grid-template-areas:
     "sidebar hero insights"
@@ -66,6 +67,22 @@
   align-items: start;
   gap: 0;
   background: var(--dash-bg);
+}
+
+.career-layout::before {
+  z-index: 0;
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  background-image:
+    linear-gradient(90deg, rgb(3 20 36 / 16%) 0%, rgb(3 20 36 / 22%) 35%, rgb(3 20 36 / 10%) 74%, rgb(3 20 36 / 18%) 100%),
+    linear-gradient(0deg, rgb(3 20 36 / 48%), transparent 58%),
+    url("/images/Sigiriya%20Rock%20at%20Golden%20Sunrise.png");
+  background-position: center, center, center 30%;
+  background-repeat: no-repeat;
+  background-size: 100% 100%, 100% 100%, cover;
+  content: "";
+  pointer-events: none;
 }
 
 .career-sidebar {
@@ -82,8 +99,16 @@
   padding: 16px 16px 18px;
   border-right: 1px solid rgb(0 213 229 / 13%);
   background:
-    radial-gradient(ellipse at 42% 100%, rgb(0 128 160 / 18%), transparent 48%),
-    linear-gradient(180deg, #041323 0%, #041a2b 100%);
+    radial-gradient(ellipse at 42% 100%, rgb(0 128 160 / 22%), transparent 48%),
+    linear-gradient(180deg, #082442 0%, #061d34 100%);
+}
+
+@media (min-width: 761px) {
+  .career-sidebar {
+    background:
+      radial-gradient(ellipse at 42% 100%, rgb(0 128 160 / 22%), transparent 48%),
+      linear-gradient(180deg, rgb(8 44 76 / 36%) 0%, rgb(5 34 61 / 36%) 100%);
+  }
 }
 
 .career-sidebar::after {
@@ -99,17 +124,42 @@
 }
 
 .career-brand, .career-nav, .career-new-goal, .career-help-card { position: relative; z-index: 1; }
+.career-sidebar-header {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 29px;
+}
 .career-brand {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 9px;
-  padding: 1px 3px 29px;
+  padding: 1px 3px 0;
   color: #f5f8ff;
   font-size: 1.17rem;
   font-weight: 700;
   letter-spacing: -.04em;
 }
+
+.career-sidebar-toggle {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(130 194 218 / 20%);
+  border-radius: 9px;
+  background: rgb(3 23 42 / 72%);
+  color: #c1d0de;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background .18s ease;
+}
+.career-sidebar-toggle:hover { border-color: rgb(0 213 229 / 50%); background: #0b2b4b; color: #fff; }
+.career-sidebar-toggle svg { width: 17px; height: 17px; }
 
 .career-brand-mark { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; color: #f5f8ff; }
 .career-brand-mark svg { width: 26px; height: 26px; }
@@ -188,13 +238,12 @@
   overflow: hidden;
   padding: 46px 38px 23px;
   border: 0;
-  background-color: #042139;
+  background-color: transparent;
   background-image:
-    linear-gradient(90deg, rgb(3 20 36 / 83%) 0%, rgb(3 20 36 / 58%) 35%, rgb(3 20 36 / 18%) 74%, rgb(3 20 36 / 32%) 100%),
-    linear-gradient(0deg, rgb(3 20 36 / 77%), transparent 54%),
-    url("/images/Sigiriya%20Rock%20at%20Golden%20Sunrise.png");
-  background-size: 100% 100%, 100% 100%, contain;
-  background-position: center, center, center;
+    linear-gradient(90deg, rgb(3 20 36 / 48%) 0%, rgb(3 20 36 / 25%) 58%, transparent 100%),
+    linear-gradient(0deg, rgb(3 20 36 / 45%), transparent 54%);
+  background-size: 100% 100%;
+  background-position: center;
   background-repeat: no-repeat;
 }
 
@@ -366,7 +415,13 @@
   padding: 85px 17px 30px 0;
 }
 
-.progress-card, .coach-card { min-width: 0; padding: 14px; border: 1px solid rgb(110 173 206 / 26%); border-radius: 17px; background: linear-gradient(145deg, rgb(7 30 51 / 97%), rgb(5 26 46 / 98%)); box-shadow: 0 14px 34px rgb(0 8 22 / 29%); scroll-margin-top: 16px; }
+.progress-card, .coach-card { min-width: 0; padding: 14px; border: 1px solid rgb(75 155 206 / 32%); border-radius: 17px; background: linear-gradient(145deg, #0b3152, #082744); box-shadow: 0 14px 34px rgb(0 8 22 / 29%), inset 0 1px 0 rgb(125 196 235 / 8%); scroll-margin-top: 16px; }
+
+@media (min-width: 1201px) {
+  .progress-card, .coach-card {
+    background: linear-gradient(145deg, rgb(9 53 89 / 58%), rgb(5 37 66 / 60%));
+  }
+}
 .career-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .career-panel-icon { display: none; }
 .career-panel-heading .career-section-kicker { display: none; }
@@ -430,11 +485,11 @@
 .coach-recommendation span { font-size: 0.69rem; }
 .coach-recommendation strong { display: block; margin-top: 2px; color: #f5f8ff; font-size: 0.81rem; font-weight: 600; }
 .coach-error { margin: 8px 0 0; font-size: 0.77rem; }
-.coach-composer { display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: center; gap: 6px; margin-top: 12px; }
-.coach-composer textarea { display: block; width: 100%; min-height: 35px; max-height: 95px; padding: 8px 9px; resize: vertical; border: 1px solid rgb(119 173 201 / 32%); border-radius: 9px; outline-color: var(--dash-cyan); background: #061d33; color: #f5f8ff; font-size: 0.77rem; line-height: 1.45; }
+.coach-composer { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: end; gap: 8px; margin-top: 12px; }
+.coach-composer textarea { display: block; width: 100%; min-height: 100px; max-height: 220px; padding: 10px 12px; resize: vertical; border: 1px solid rgb(119 173 201 / 32%); border-radius: 9px; outline-color: var(--dash-cyan); background: #061d33; color: #f5f8ff; font-size: 0.9rem; line-height: 1.5; }
 .coach-composer textarea:focus { border-color: rgb(0 213 229 / 55%); box-shadow: 0 0 0 3px rgb(0 213 229 / 8%); }
 .coach-composer textarea::placeholder { color: #9fb3c1; }
-.coach-composer .career-action-button { width: 34px; height: 35px; min-height: 35px; padding: 7px; border-radius: 9px; }
+.coach-composer .career-action-button { width: 40px; height: 40px; min-height: 40px; padding: 8px; border-radius: 9px; }
 .coach-shortcuts { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 9px; }
 .coach-shortcuts button { padding: 0; border: 0; background: transparent; color: var(--dash-muted); font-size: 0.68rem; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
 .coach-shortcuts button:hover:not(:disabled) { color: var(--dash-cyan); }
@@ -448,7 +503,7 @@
 
 @media (max-width: 1200px) {
   .career-layout {
-    grid-template-columns: 230px minmax(0, 1fr);
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
     grid-template-rows: auto auto auto;
     grid-template-areas:
       "sidebar hero"
@@ -477,9 +532,11 @@
       "main"
       "insights";
   }
+  .career-layout::before { grid-column: 1; grid-row: 2; }
   .career-sidebar { position: relative; grid-row: 1; height: auto; min-height: 0; padding: 13px 15px 12px; }
   .career-sidebar::after { height: 120px; }
-  .career-brand { max-width: 50%; padding: 0 2px 12px; }
+  .career-sidebar-header { margin-bottom: 12px; }
+  .career-brand { max-width: 50%; padding: 0 2px; }
   .career-nav { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
   .career-nav-item { min-height: 37px; justify-content: center; gap: 6px; padding: 6px 5px; font-size: 0.79rem; }
   .career-nav-item > svg { width: 14px; height: 14px; }
@@ -494,8 +551,6 @@
     min-height: 300px;
     aspect-ratio: auto;
     padding: 48px 23px 20px;
-    background-size: 100% 100%, 100% 100%, contain;
-    background-position: center, center, center;
   }
   .career-hero-content { width: min(76%, 620px); }
   .career-hero h1 { font-size: clamp(2.08rem, 7.8vw, 2.86rem); }
@@ -523,7 +578,7 @@
 }
 
 @media (max-width: 520px) {
-  .career-brand { max-width: 48%; padding-bottom: 10px; font-size: 1.07rem; }
+  .career-brand { max-width: 48%; padding-bottom: 0; font-size: 1.07rem; }
   .career-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .career-nav-item { justify-content: flex-start; padding-inline: 8px; font-size: 0.85rem; }
   .career-hero { min-height: 330px; padding-inline: 17px; }
@@ -546,6 +601,34 @@
   .career-profile-popover { width: min(260px, calc(100vw - 26px)); }
 }
 
+.career-dashboard.is-sidebar-collapsed .career-layout { --sidebar-width: 72px; }
+.career-dashboard.is-sidebar-collapsed .career-sidebar { align-items: center; padding-right: 10px; padding-left: 10px; }
+.career-dashboard.is-sidebar-collapsed .career-sidebar-header { flex-direction: column; justify-content: center; gap: 12px; margin-bottom: 22px; }
+.career-dashboard.is-sidebar-collapsed .career-brand { justify-content: center; padding: 0; }
+.career-dashboard.is-sidebar-collapsed .career-brand > span:last-child,
+.career-dashboard.is-sidebar-collapsed .career-nav-item > span,
+.career-dashboard.is-sidebar-collapsed .career-new-goal > span,
+.career-dashboard.is-sidebar-collapsed .career-help-card > strong,
+.career-dashboard.is-sidebar-collapsed .career-help-card > span:not(.career-help-icon) { display: none; }
+.career-dashboard.is-sidebar-collapsed .career-nav { width: 100%; gap: 8px; }
+.career-dashboard.is-sidebar-collapsed .career-nav-item { justify-content: center; gap: 0; padding: 8px 0; }
+.career-dashboard.is-sidebar-collapsed .career-new-goal { justify-content: center; align-self: center; margin: 15px 0 0; }
+.career-dashboard.is-sidebar-collapsed .career-help-card { display: grid; min-height: 44px; justify-items: center; margin-top: auto; padding: 8px; }
+.career-dashboard.is-sidebar-collapsed .career-help-icon { display: grid; width: 22px; height: 22px; place-items: center; color: var(--dash-cyan); }
+.career-dashboard.is-sidebar-collapsed .career-help-icon svg { width: 18px; height: 18px; }
+
+@media (max-width: 760px) {
+  .career-sidebar-header { width: auto; min-height: 74px; align-self: stretch; align-items: flex-start; justify-content: flex-start; margin-bottom: 12px; }
+  .career-sidebar-toggle { position: absolute; top: 40px; right: 0; }
+  .career-dashboard.is-sidebar-collapsed .career-sidebar { align-items: stretch; }
+  .career-dashboard.is-sidebar-collapsed .career-sidebar-header { flex-direction: row; justify-content: flex-start; gap: 8px; }
+  .career-dashboard.is-sidebar-collapsed .career-brand { max-width: 50%; justify-content: flex-start; }
+  .career-dashboard.is-sidebar-collapsed .career-brand > span:last-child { display: inline; }
+  .career-dashboard.is-sidebar-collapsed .career-nav,
+  .career-dashboard.is-sidebar-collapsed .career-new-goal,
+  .career-dashboard.is-sidebar-collapsed .career-help-card { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .career-nav-item, .career-level-button, .mission-card, .mission-button, .career-action-button { transition: none; }
+  .career-nav-item, .career-level-button, .mission-card, .mission-button, .career-action-button, .career-sidebar-toggle { transition: none; }
 }
