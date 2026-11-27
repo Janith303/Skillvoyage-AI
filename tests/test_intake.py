@@ -201,7 +201,7 @@ def test_database_adds_turn_meaning_columns_to_existing_turns_table(tmp_path):
     db = Database(str(path))
     columns = {row["name"] for row in db.query_all("PRAGMA table_info(turns)")}
 
-    assert {"english_meaning", "sinhala_meaning"} <= columns
+    assert {"english_meaning", "sinhala_meaning", "pronunciation"} <= columns
     db.close()
 
 

@@ -81,6 +81,7 @@ class Turn:
     elapsed_seconds: float | None = None
     english_meaning: str | None = None
     sinhala_meaning: str | None = None
+    pronunciation: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

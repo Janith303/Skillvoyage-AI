@@ -104,6 +104,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         "Guten Tag!",
         english_meaning="Hello!",
         sinhala_meaning="ආයුබෝවන්!",
+        pronunciation="Goo-ten tahk!",
     )
     transcribed: list[tuple[bytes, str | None, str]] = []
     spoken: list[tuple[str, str]] = []
@@ -136,6 +137,7 @@ def test_voice_answers_are_transcribed_and_agent_lines_can_be_played(monkeypatch
         assert details["turns"][0]["text"] == "Guten Tag!"
         assert details["turns"][0]["english_meaning"] == "Hello!"
         assert details["turns"][0]["sinhala_meaning"] == "ආයුබෝවන්!"
+        assert details["turns"][0]["pronunciation"] == "Goo-ten tahk!"
 
         response = test_client.post(
             f"/sessions/{session.id}/voice-answers?ui_language=si",

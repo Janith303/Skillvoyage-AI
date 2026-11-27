@@ -171,8 +171,9 @@ export default function SessionView() {
           text: turn.text,
           english_meaning: turn.english_meaning,
           sinhala_meaning: turn.sinhala_meaning,
+          pronunciation: turn.pronunciation,
         }))}
-        showMeanings={sessionKind === "quest"}
+        showLearningAids={sessionKind === "quest"}
       />}
       {error && <p className="inline-error" role="alert">{error}</p>}
       {playableTurn && <div className="voice-playback"><span>Listen to the customer's line</span><audio aria-label="Play the customer's line aloud" key={`${sessionId}-${playableTurn.index}`} controls preload="none" src={api.sessionSpeechUrl(Number(sessionId), playableTurn.index)} onError={() => setError("Speech playback is unavailable right now. You can still read the line above.")} /></div>}

@@ -131,31 +131,38 @@ def say_to_worker_tool(ctx: AppContext, kinds: Sequence[SessionKind]) -> Tool:
             raise ValidationError(msg)
         english_meaning = arg_optional_str(args, "english_meaning")
         sinhala_meaning = arg_optional_str(args, "sinhala_meaning")
-        if session.kind is SessionKind.QUEST and (not english_meaning or not sinhala_meaning):
-            msg = "Practice quest lines need both English and Sinhala meanings."
+        pronunciation = arg_optional_str(args, "pronunciation")
+        if session.kind is SessionKind.QUEST and (
+            not english_meaning or not sinhala_meaning or not pronunciation
+        ):
+            msg = "Practice quest lines need English and Sinhala meanings and pronunciation."
             raise ValidationError(msg)
-        if session.kind is SessionKind.EXAM and (english_meaning or sinhala_meaning):
-            msg = "Exam lines must not include translations."
+        if session.kind is SessionKind.EXAM and (
+            english_meaning or sinhala_meaning or pronunciation
+        ):
+            msg = "Exam lines must not include translations or pronunciation."
             raise ValidationError(msg)
         turn = ctx.sessions.add_agent_turn(
             session_id,
             arg_str(args, "text"),
             english_meaning=english_meaning,
             sinhala_meaning=sinhala_meaning,
+            pronunciation=pronunciation,
         )
         return {"said": True, "turn_index": turn.index}
 
     return Tool(
         "say_to_worker",
         "Say your next line to the worker. For practice quests, also provide its English and "
-        "Sinhala meanings separately; do not include translations in the spoken text. Exams "
-        "must not include meanings.",
+        "Sinhala meanings and its pronunciation separately; do not include them in the spoken "
+        "text. Exams must not include these learning aids.",
         object_schema(
             {
                 **SESSION_ID_SCHEMA,
                 "text": {"type": "string"},
                 "english_meaning": {"type": "string"},
                 "sinhala_meaning": {"type": "string"},
+                "pronunciation": {"type": "string"},
             },
             ["session_id", "text"],
         ),

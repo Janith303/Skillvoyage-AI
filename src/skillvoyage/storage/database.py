@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS turns (
     text TEXT NOT NULL,
     english_meaning TEXT,
     sinhala_meaning TEXT,
+    pronunciation TEXT,
     assessment TEXT,
     timed_out INTEGER NOT NULL DEFAULT 0,
     elapsed_seconds REAL,
@@ -157,7 +158,7 @@ class Database:
         turn_columns = {
             row["name"] for row in self._conn.execute("PRAGMA table_info(turns)").fetchall()
         }
-        for column in ("english_meaning", "sinhala_meaning"):
+        for column in ("english_meaning", "sinhala_meaning", "pronunciation"):
             if column not in turn_columns:
                 self._conn.execute(f"ALTER TABLE turns ADD COLUMN {column} TEXT")
         self._conn.commit()

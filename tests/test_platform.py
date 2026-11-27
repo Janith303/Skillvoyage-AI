@@ -23,6 +23,7 @@ def speak(session_id, text):
         text=text,
         english_meaning=f"English meaning of: {text}",
         sinhala_meaning=f"සිංහල අර්ථය: {text}",
+        pronunciation=f"Pronunciation of: {text}",
     )
 
 
@@ -67,6 +68,7 @@ def test_quest_flow_coaches_each_answer_adapts_and_finalizes(make_ctx):
     opening_turn = ctx.sessions.turns(opened.session_id)[0]
     assert opening_turn.english_meaning == "English meaning of: Hallo, wie komme ich zum Tempel?"
     assert opening_turn.sinhala_meaning == "සිංහල අර්ථය: Hallo, wie komme ich zum Tempel?"
+    assert opening_turn.pronunciation == "Pronunciation of: Hallo, wie komme ich zum Tempel?"
 
     first = platform.reply(opened.session_id, "Der Tempel ist zehn Minute weit.", 9)
     assert first.feedback is not None

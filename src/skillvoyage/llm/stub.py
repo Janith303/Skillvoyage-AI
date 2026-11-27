@@ -125,6 +125,36 @@ _PRACTICE_MEANINGS: Final[dict[str, tuple[str, str]]] = {
         "මෙය මුළු ගමනටම ඇති මිලද?",
     ),
 }
+_PRACTICE_PRONUNCIATIONS: Final[dict[str, str]] = {
+    "Guten Tag! Wie heißen Sie?": "Goo-ten tahk! Vee high-sen zee?",
+    "Freut mich! Woher kommen Sie?": "Froit mikh! Voh-hair kom-en zee?",
+    "Wie komme ich zum Bahnhof?": "Vee kom-uh ikh tsoom bahn-hohf?",
+    "Wie weit ist das? Was kostet die Fahrt?": "Vee vite ist dahs? Vahs kos-tet dee Fahrt?",
+    "Ich bin mit der Fahrt unzufrieden. Können Sie helfen?": (
+        "Ikh bin mit dair Fahrt oon-tsoo-free-den. Kurn-en zee hel-fen?"
+    ),
+    "Vielen Dank. Können Sie mir eine andere Lösung anbieten?": (
+        "Fee-len dahnk. Kurn-en zee meer eye-nuh ahn-duh-ruh lur-zoong ahn-bee-ten?"
+    ),
+    "Guten Tag! Was kostet die Fahrt?": "Goo-ten tahk! Vahs kos-tet dee Fahrt?",
+    "Ist das der Preis für die ganze Fahrt?": "Ist dahs dair price fyr dee gahn-tsuh Fahrt?",
+    "Здравствуйте! Как вас зовут?": "Zdravstvuyte! Kak vas zovut?",
+    "Очень приятно! Откуда вы?": "Ochen' priyatno! Otkuda vy?",
+    "Как добраться до вокзала?": "Kak dobrat'sya do vokzala?",
+    "Это далеко? Сколько стоит поездка?": "Eto daleko? Skol'ko stoit poyezdka?",
+    "Я недоволен поездкой. Вы можете помочь?": "Ya nedovolen poyezdkoy. Vy mozhete pomoch'?",
+    "Можете предложить другое решение?": "Mozhete predlozhit' drugoye resheniye?",
+    "Здравствуйте! Сколько стоит поездка?": "Zdravstvuyte! Skol'ko stoit poyezdka?",
+    "Это цена за всю поездку?": "Eto tsena za vsyu poyezdku?",
+    "你好! 你叫什么名字?": "Nǐ hǎo! Nǐ jiào shénme míngzi?",
+    "很高兴认识你! 你来自哪里?": "Hěn gāoxìng rènshi nǐ! Nǐ láizì nǎlǐ?",
+    "请问去火车站怎么走?": "Qǐngwèn qù huǒchēzhàn zěnme zǒu?",
+    "远吗? 车费多少钱?": "Yuǎn ma? Chēfèi duōshao qián?",
+    "我对这次行程不满意。你可以帮忙吗?": "Wǒ duì zhè cì xíngchéng bù mǎnyì. Nǐ kěyǐ bāngmáng ma?",
+    "你可以提供其他解决办法吗?": "Nǐ kěyǐ tígōng qítā jiějué bànfǎ ma?",
+    "你好! 车费多少钱?": "Nǐ hǎo! Chēfèi duōshao qián?",
+    "这是整个行程的价格吗?": "Zhè shì zhěnggè xíngchéng de jiàgé ma?",
+}
 _FINAL_TEXT: Final[str] = "(offline stub model) Done."
 
 
@@ -238,6 +268,7 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
                 text=text,
                 english_meaning=english_meaning,
                 sinhala_meaning=sinhala_meaning,
+                pronunciation=_PRACTICE_PRONUNCIATIONS[text],
             )
         return _call("say_to_worker", session_id=session_id, text=text)
     return None

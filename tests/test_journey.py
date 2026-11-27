@@ -234,7 +234,14 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
 
 
 @pytest.mark.parametrize(
-    ("name", "language", "greeting", "english_meaning", "sinhala_meaning"),
+    (
+        "name",
+        "language",
+        "greeting",
+        "english_meaning",
+        "sinhala_meaning",
+        "pronunciation",
+    ),
     [
         (
             "Russian",
@@ -242,6 +249,7 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
             "Здравствуйте",
             "Hello! What is your name?",
             "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+            "Zdravstvuyte! Kak vas zovut?",
         ),
         (
             "Chinese",
@@ -249,11 +257,12 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
             "你好",
             "Hello! What is your name?",
             "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+            "Nǐ hǎo! Nǐ jiào shénme míngzi?",
         ),
     ],
 )
 def test_guided_quests_include_meanings_in_the_workers_selected_language(
-    journey_setup, name, language, greeting, english_meaning, sinhala_meaning
+    journey_setup, name, language, greeting, english_meaning, sinhala_meaning, pronunciation
 ):
     client, _, intake, _ = journey_setup
     state = intake.start(
@@ -272,3 +281,4 @@ def test_guided_quests_include_meanings_in_the_workers_selected_language(
     details = client.get(f"/sessions/{response.json()['session_id']}").json()
     assert details["turns"][0]["english_meaning"] == english_meaning
     assert details["turns"][0]["sinhala_meaning"] == sinhala_meaning
+    assert details["turns"][0]["pronunciation"] == pronunciation

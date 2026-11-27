@@ -226,6 +226,7 @@ class SessionService:
         *,
         english_meaning: str | None = None,
         sinhala_meaning: str | None = None,
+        pronunciation: str | None = None,
     ) -> Turn:
         """Record what the agent says. Only allowed when it is the agent's turn."""
         session = self._require(session_id)
@@ -242,6 +243,7 @@ class SessionService:
             text.strip(),
             english_meaning=english_meaning,
             sinhala_meaning=sinhala_meaning,
+            pronunciation=pronunciation,
         )
         if session.kind is SessionKind.EXAM:
             self._repos.sessions.set_outcome(
