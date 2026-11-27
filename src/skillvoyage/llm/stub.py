@@ -353,6 +353,12 @@ class StubLLM:
         call = _next_call({t.name for t in tools}, messages)
         if call is None:
             if any(t.name == "get_learning_plan" for t in tools):
+                sinhala = any(
+                    message.role == "system"
+                    and "write all explanations and learner-facing text in Sinhala"
+                    in message.content
+                    for message in messages
+                )
                 data = _last_result(messages)
                 if "title" in data:
                     phrases = {"de": "Guten Tag!", "ru": "Здравствуйте!", "zh": "你好!"}
@@ -365,12 +371,40 @@ class StubLLM:
                             "ru": "Поездка стоит четыреста рупий. (The ride costs 400 rupees.)",
                             "zh": "车费是四百卢比。(The ride costs 400 rupees.)",
                         }.get(str(data.get("language")), greeting)
+                    if sinhala:
+                        if "price" in topic or "number" in topic:
+                            greeting = {
+                                "de": "Die Fahrt kostet 400 Rupien. (ගමන් ගාස්තුව රුපියල් 400යි.)",
+                                "ru": "Поездка стоит четыреста рупий. (ගමන් ගාස්තුව රුපියල් 400යි.)",
+                                "zh": "车费是四百卢比。(ගමන් ගාස්තුව රුපියල් 400යි.)",
+                            }.get(str(data.get("language")), "මිල රුපියල් 400යි.")
+                        else:
+                            greeting = {
+                                "de": "Guten Tag! (සුභ දවසක්!)",
+                                "ru": "Здравствуйте! (ආයුබෝවන්!)",
+                                "zh": "你好! (ආයුබෝවන්!)",
+                            }.get(str(data.get("language")), "ආයුබෝවන්!")
+                        action = "අමතර පුහුණුව එක් කළා" if data.get("added") else "පුහුණු වන්න"
+                        return LLMResponse(
+                            content=(
+                                f"{action}. මෙය ඔබේ භාෂා ඉගෙනුම් මාර්ගයේ {data['level']} මට්ටමට "
+                                f"ගැළපේ. පුහුණු වීමට කෙටි වාක්‍යයක්: {greeting} "
+                                "දිගටම යාමට නිර්දේශිත මෙහෙයුම විවෘත කරන්න."
+                            )
+                        )
                     return LLMResponse(
                         content=(
                             f"{action}: {data['title']}. "
                             f"This fits your Level {data['level']} language path. "
                             f"A short phrase to practise: {greeting} "
                             "Open the recommended quest to continue at your own pace."
+                        )
+                    )
+                if sinhala:
+                    return LLMResponse(
+                        content=(
+                            "ඔබට ලබාගත හැකි පුහුණු මෙහෙයුම් සම්පූර්ණයි. ඊළඟ පියවර සඳහා "
+                            "ඇගයීම් කාඩ්පත බලන්න. ඊට පෙර අමතර පුහුණුවක් ඉල්ලන්නත් පුළුවන්."
                         )
                     )
                 return LLMResponse(

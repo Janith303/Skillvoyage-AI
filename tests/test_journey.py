@@ -164,12 +164,17 @@ def test_server_time_cannot_be_reset_by_sending_zero_elapsed(journey_setup):
 def test_coach_recommends_current_level_and_saves_requested_repeat_practice(journey_setup):
     client, ctx, intake, state = journey_setup
     route = f"/onboarding/{state['id']}/coach"
-    response = client.post(route, json={"message": "Help me with prices"})
+    response = client.post(
+        route,
+        json={"message": "Help me with prices", "ui_language": "si"},
+    )
     assert response.status_code == 200
+    assert "ගමන් ගාස්තුව" in response.json()["reply"]
     recommended = response.json()["recommended_item_id"]
     assert ctx.repos.roadmap.get(recommended).quest_id == "prices-l1"
     ctx.roadmap.complete(recommended)
     response = client.post(route, json={"message": "Add extra prices practice"})
+    assert "This fits your Level" in response.json()["reply"]
     repeated = response.json()["recommended_item_id"]
     assert repeated != recommended
     assert ctx.repos.roadmap.get(repeated).added_by == "learning_coach"

@@ -106,6 +106,7 @@ class CoachQuestion(BaseModel):
     """A learner's request for level-aware help or focused extra practice."""
 
     message: str = Field(min_length=1, max_length=4000)
+    ui_language: Literal["en", "si"] = "en"
 
 
 class AssistantQuestion(BaseModel):
@@ -276,6 +277,7 @@ def create_api(
                 state["profile"],
                 state["coach_messages"],
                 body.message.strip(),
+                body.ui_language,
             )
             service.save_coaching(conversation_id, body.message.strip(), response["reply"])
             return response

@@ -49,9 +49,11 @@ export const api = {
 
   getJourney: (id: string) => request<CareerJourney>(`/onboarding/${encodeURIComponent(id)}/journey`),
 
-  askCoach: (id: string, message: string) => request<{
+  askCoach: (id: string, message: string, uiLanguage: "en" | "si") => request<{
     reply: string; recommended_item_id: number | null; journey: CareerJourney;
-  }>(`/onboarding/${encodeURIComponent(id)}/coach`, { method: "POST", body: JSON.stringify({ message }) }),
+  }>(`/onboarding/${encodeURIComponent(id)}/coach`, {
+    method: "POST", body: JSON.stringify({ message, ui_language: uiLanguage }),
+  }),
 
   answerOnboarding: (id: string, text: string, revision: number, language?: "en" | "si") =>
     request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {

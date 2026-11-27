@@ -98,7 +98,7 @@ export default function CareerRoadmap({ conversation }: { conversation: IntakeCo
     setCoachBusy(true);
     setCoachError("");
     try {
-      const response = await api.askCoach(conversation.id, message.trim());
+      const response = await api.askCoach(conversation.id, message.trim(), lang);
       setMessages((previous) => [...previous, { role: "user", text: message.trim() }, { role: "assistant", text: response.reply }]);
       setCoachDraft("");
       setRecommended(response.recommended_item_id);

@@ -1,7 +1,7 @@
 """A worker-scoped coach that can recommend and add suitable practice with real tools."""
 
 import json
-from typing import Any
+from typing import Any, Literal
 
 from skillvoyage.agents.base import Agent
 from skillvoyage.agents.context import AppContext
@@ -17,7 +17,7 @@ You are the SkillVoyageAI learning coach. Help this worker progress toward bette
 conversations in their target language, at their actual current level and in their job.
 Always call get_learning_plan first. Read their weak areas, placement, completed quests and exam
 readiness. Answer the specific question warmly and briefly. Teach a short target-language phrase
-with a simple explanation in the worker's support language. Beginner: greetings, simple prices,
+with a simple explanation in the selected app language. Beginner: greetings, simple prices,
 short sentences. Helper: directions, service requests. Advanced: complaints, stories, emergencies.
 Use recommend_quest to offer relevant AVAILABLE practice. If they explicitly ask for extra or
 repeat practice, use add_focused_practice to add a job-appropriate catalogue quest at an unlocked
@@ -36,6 +36,7 @@ def run_learning_coach(
     profile: dict[str, Any],
     history: list[dict[str, Any]],
     message: str,
+    ui_language: Literal["en", "si"] = "en",
 ) -> dict[str, Any]:
     """Run a coach whose tools cannot read or change another worker's roadmap."""
     recommended: int | None = None
@@ -100,9 +101,15 @@ def run_learning_coach(
             "added": existing is None,
         }
 
+    response_language = "Sinhala" if ui_language == "si" else "English"
     agent = Agent(
         name="learning_coach",
-        role_prompt=_ROLE,
+        role_prompt=(
+            f"{_ROLE}\n\nFor this coaching turn, write all explanations and learner-facing text "
+            f"in {response_language}, regardless of the worker's stored support language or "
+            "previous conversation messages. Keep target-language phrases in their target language."
+            "Do not use Tamil."
+        ),
         llm=ctx.llm,
         events=ctx.events,
         tools=[
