@@ -180,6 +180,8 @@ select option { background: var(--background); color: var(--foreground); }
 .voice-playback span, .voice-controls span, .voice-note { color: var(--muted); font-size: .8125rem; }
 .voice-playback audio { width: min(100%, 520px); }
 .voice-controls { margin-top: 14px; }
+.placement-voice-controls { margin: 14px 0 0; padding: 0 22px 22px; }
+.placement-voice-controls span { line-height: 1.55; }
 .voice-note { margin: 14px 0 0; }
 
 @media (max-width: 850px) {

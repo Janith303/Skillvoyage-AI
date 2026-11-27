@@ -150,7 +150,7 @@ export default function WorkerHome() {
                 onError={() => setError(t("interview.playbackError"))}
               />
             </div>}
-            <div className="voice-controls">
+            <div className="voice-controls placement-voice-controls">
               <button
                 type="button"
                 className="pill-link"
