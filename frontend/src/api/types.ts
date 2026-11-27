@@ -11,7 +11,8 @@ export type Speaker = "agent" | "worker";
 export interface Worker {
   id: number;
   name: string;
-  job: "driver" | "vendor" | "host" | "restaurant" | "guide";
+  job: "driver" | "vendor" | "host" | "restaurant" | "guide" | "other";
+  job_description?: string | null;
   town: string;
 }
 
@@ -35,6 +36,9 @@ export interface Turn {
   index: number;
   speaker: Speaker;
   text: string;
+  english_meaning?: string | null;
+  sinhala_meaning?: string | null;
+  pronunciation?: string | null;
   timed_out: boolean;
   assessment: TurnAssessment | null;
 }
@@ -47,6 +51,11 @@ export interface TurnOutcome {
   feedback: TurnAssessment | null;
   result: Record<string, unknown> | null;
   plan_summary: string | null;
+}
+
+export interface VoiceAnswerOutcome {
+  transcript: string;
+  outcome: TurnOutcome;
 }
 
 export interface RoadmapItem {
@@ -77,6 +86,7 @@ export interface SearchResult {
   worker_id: number;
   name: string;
   job: Worker["job"];
+  job_description?: string | null;
   town: string;
   verified_level: number;
   score: number;
@@ -90,11 +100,14 @@ export interface IntakeConversation {
   stage: "discovery" | "placement" | "ready";
   awaiting: string;
   mode: "live" | "guided";
+  voice_input_enabled: boolean;
+  voice_output_enabled: boolean;
   messages: { role: "user" | "assistant"; text: string }[];
   worker_id: number | null;
   profile: {
     goal: string;
     job: Worker["job"] | null;
+    custom_job: string;
     language: Language | null;
     experience: string;
     areas: string[];

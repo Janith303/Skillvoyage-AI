@@ -231,6 +231,9 @@ class SessionRepository:
         *,
         timed_out: bool = False,
         elapsed_seconds: float | None = None,
+        english_meaning: str | None = None,
+        sinhala_meaning: str | None = None,
+        pronunciation: str | None = None,
     ) -> Turn:
         """Append a turn; its index is the number of turns before it."""
         row = self._db.query_one(
@@ -238,11 +241,31 @@ class SessionRepository:
         )
         index = int(row["n"]) if row else 0
         self._db.execute(
-            "INSERT INTO turns (session_id, idx, speaker, text, timed_out, elapsed_seconds) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (session_id, index, speaker.value, text, int(timed_out), elapsed_seconds),
+            "INSERT INTO turns (session_id, idx, speaker, text, english_meaning, sinhala_meaning, "
+            "pronunciation, timed_out, elapsed_seconds) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                session_id,
+                index,
+                speaker.value,
+                text,
+                english_meaning,
+                sinhala_meaning,
+                pronunciation,
+                int(timed_out),
+                elapsed_seconds,
+            ),
         )
-        return Turn(index, speaker, text, None, timed_out, elapsed_seconds)
+        return Turn(
+            index,
+            speaker,
+            text,
+            None,
+            timed_out,
+            elapsed_seconds,
+            english_meaning,
+            sinhala_meaning,
+            pronunciation,
+        )
 
     def turns(self, session_id: int) -> list[Turn]:
         """Return a session's turns in order."""
@@ -259,6 +282,9 @@ class SessionRepository:
                 else _assessment_from_json(r["assessment"]),
                 timed_out=bool(r["timed_out"]),
                 elapsed_seconds=r["elapsed_seconds"],
+                english_meaning=r["english_meaning"],
+                sinhala_meaning=r["sinhala_meaning"],
+                pronunciation=r["pronunciation"],
             )
             for r in rows
         ]

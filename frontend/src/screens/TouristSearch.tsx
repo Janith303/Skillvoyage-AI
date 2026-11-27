@@ -69,7 +69,7 @@ export default function TouristSearch() {
           {matches.map((worker) => <article className="worker-card glass-panel" key={worker.worker_id}>
             <div className="worker-card-top">
               <div className="worker-avatar" aria-hidden="true">{worker.name.charAt(0)}</div>
-              <div><h3>{worker.name}</h3><p className="worker-meta">{worker.job} · {worker.town}</p></div>
+              <div><h3>{worker.name}</h3><p className="worker-meta">{worker.job_description || worker.job} · {worker.town}</p></div>
             </div>
             <p className="verified-badge"><Icon name="shield" />{LANGUAGES[language]} · Level {worker.verified_level} {LEVELS[worker.verified_level]}</p>
             {worker.strengths.length > 0 && <><p className="strengths">{worker.strengths.join(" · ")}</p><p className="strengths-label">Strengths: {worker.strengths_status === "confirmed" ? "confirmed" : "self-described"}</p></>}

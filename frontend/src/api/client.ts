@@ -6,6 +6,7 @@ import type {
   SessionKind,
   TurnOutcome,
   Turn,
+  VoiceAnswerOutcome,
   Worker,
   WorkerState,
 } from "./types";
@@ -48,14 +49,33 @@ export const api = {
 
   getJourney: (id: string) => request<CareerJourney>(`/onboarding/${encodeURIComponent(id)}/journey`),
 
-  askCoach: (id: string, message: string) => request<{
+  askCoach: (id: string, message: string, uiLanguage: "en" | "si") => request<{
     reply: string; recommended_item_id: number | null; journey: CareerJourney;
-  }>(`/onboarding/${encodeURIComponent(id)}/coach`, { method: "POST", body: JSON.stringify({ message }) }),
+  }>(`/onboarding/${encodeURIComponent(id)}/coach`, {
+    method: "POST", body: JSON.stringify({ message, ui_language: uiLanguage }),
+  }),
 
   answerOnboarding: (id: string, text: string, revision: number, language?: "en" | "si") =>
     request<IntakeConversation>(`/onboarding/${encodeURIComponent(id)}/answers`, {
       method: "POST", body: JSON.stringify({ text, revision, language }),
     }),
+
+  answerOnboardingVoice: (
+    id: string,
+    audio: Blob,
+    revision: number,
+    uiLanguage: "en" | "si",
+  ) => request<{ transcript: string; conversation: IntakeConversation }>(
+    `/onboarding/${encodeURIComponent(id)}/voice-answers?revision=${revision}&ui_language=${uiLanguage}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": audio.type.split(";")[0] || "audio/wav" },
+      body: audio,
+    },
+  ),
+
+  onboardingPromptAudioUrl: (id: string, revision: number) =>
+    `${BASE_URL}/onboarding/${encodeURIComponent(id)}/prompt-audio?revision=${revision}`,
 
   listWorkers: () => request<Worker[]>("/workers"),
 
@@ -71,14 +91,24 @@ export const api = {
   }) => request<TurnOutcome>("/sessions", { method: "POST", body: JSON.stringify(body) }),
 
   getSession: (sessionId: number) =>
-    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live" }>(
+    request<{ session: { id: number; kind: SessionKind; status: string; outcome: Record<string, unknown>; language: Language; level: number; difficulty: number; max_turns: number }; turns: Turn[]; mode: "guided" | "live"; voice_input_enabled: boolean; voice_output_enabled: boolean }>(
       `/sessions/${sessionId}`,
     ),
 
-  sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
+  sendVoiceAnswer: (sessionId: number, audio: Blob, uiLanguage: "en" | "si") =>
+    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers?ui_language=${uiLanguage}`, {
+      method: "POST",
+      headers: { "Content-Type": audio.type.split(";")[0] || "audio/webm" },
+      body: audio,
+    }),
+
+  sessionSpeechUrl: (sessionId: number, turnIndex: number) =>
+    `${BASE_URL}/sessions/${sessionId}/turns/${turnIndex}/audio`,
+
+  sendAnswer: (sessionId: number, text: string, elapsedSeconds: number | undefined, uiLanguage: "en" | "si") =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {
       method: "POST",
-      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds }),
+      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds, ui_language: uiLanguage }),
     }),
 
   search: (language: Language, town?: string) =>

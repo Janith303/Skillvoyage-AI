@@ -42,6 +42,119 @@ _SPOKEN: Final[dict[str, tuple[str, ...]]] = {
         "Danke! Was schulde ich Ihnen?",
     ),
 }
+_PRACTICE_MEANINGS: Final[dict[str, tuple[str, str]]] = {
+    "Guten Tag! Wie heißen Sie?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "Freut mich! Woher kommen Sie?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "Wie komme ich zum Bahnhof?": ("How do I get to the train station?", "දුම්රිය ස්ථානයට යන්නේ කෙසේද?"),
+    "Wie weit ist das? Was kostet die Fahrt?": (
+        "How far is it? How much does the ride cost?",
+        "එය කොපමණ දුරද? ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Ich bin mit der Fahrt unzufrieden. Können Sie helfen?": (
+        "I am unhappy with the ride. Can you help?",
+        "ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "Vielen Dank. Können Sie mir eine andere Lösung anbieten?": (
+        "Thank you. Can you offer me another solution?",
+        "බොහොම ස්තුතියි. ඔබට වෙනත් විසඳුමක් යෝජනා කළ හැකිද?",
+    ),
+    "Guten Tag! Was kostet die Fahrt?": (
+        "Hello! How much does the ride cost?",
+        "ආයුබෝවන්! ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Ist das der Preis für die ganze Fahrt?": (
+        "Is that the price for the whole ride?",
+        "එය මුළු ගමනටම ඇති මිලද?",
+    ),
+    "Здравствуйте! Как вас зовут?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "Очень приятно! Откуда вы?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "Как добраться до вокзала?": (
+        "How do I get to the train station?",
+        "දුම්රිය ස්ථානයට යන්නේ කෙසේද?",
+    ),
+    "Это далеко? Сколько стоит поездка?": (
+        "Is it far? How much does the trip cost?",
+        "එය දුරද? ගමනට කොපමණ මුදලක් වැය වේද?",
+    ),
+    "Я недоволен поездкой. Вы можете помочь?": (
+        "I am unhappy with the trip. Can you help?",
+        "ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "Можете предложить другое решение?": (
+        "Can you suggest another solution?",
+        "ඔබට වෙනත් විසඳුමක් යෝජනා කළ හැකිද?",
+    ),
+    "Здравствуйте! Сколько стоит поездка?": (
+        "Hello! How much does the trip cost?",
+        "ආයුබෝවන්! ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Это цена за всю поездку?": (
+        "Is this the price for the whole trip?",
+        "මෙය මුළු ගමනටම ඇති මිලද?",
+    ),
+    "你好! 你叫什么名字?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "很高兴认识你! 你来自哪里?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "请问去火车站怎么走?": (
+        "How do I get to the train station?",
+        "දුම්රිය ස්ථානයට යන්නේ කෙසේද?",
+    ),
+    "远吗? 车费多少钱?": (
+        "Is it far? How much is the fare?",
+        "එය දුරද? ගාස්තුව කොපමණද?",
+    ),
+    "我对这次行程不满意。你可以帮忙吗?": (
+        "I am unhappy with this trip. Can you help?",
+        "මෙම ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "你可以提供其他解决办法吗?": (
+        "Can you offer another solution?",
+        "ඔබට වෙනත් විසඳුමක් ඉදිරිපත් කළ හැකිද?",
+    ),
+    "你好! 车费多少钱?": ("Hello! How much is the fare?", "ආයුබෝවන්! ගාස්තුව කොපමණද?"),
+    "这是整个行程的价格吗?": (
+        "Is this the price for the whole trip?",
+        "මෙය මුළු ගමනටම ඇති මිලද?",
+    ),
+}
+_PRACTICE_PRONUNCIATIONS: Final[dict[str, str]] = {
+    "Guten Tag! Wie heißen Sie?": "Goo-ten tahk! Vee high-sen zee?",
+    "Freut mich! Woher kommen Sie?": "Froit mikh! Voh-hair kom-en zee?",
+    "Wie komme ich zum Bahnhof?": "Vee kom-uh ikh tsoom bahn-hohf?",
+    "Wie weit ist das? Was kostet die Fahrt?": "Vee vite ist dahs? Vahs kos-tet dee Fahrt?",
+    "Ich bin mit der Fahrt unzufrieden. Können Sie helfen?": (
+        "Ikh bin mit dair Fahrt oon-tsoo-free-den. Kurn-en zee hel-fen?"
+    ),
+    "Vielen Dank. Können Sie mir eine andere Lösung anbieten?": (
+        "Fee-len dahnk. Kurn-en zee meer eye-nuh ahn-duh-ruh lur-zoong ahn-bee-ten?"
+    ),
+    "Guten Tag! Was kostet die Fahrt?": "Goo-ten tahk! Vahs kos-tet dee Fahrt?",
+    "Ist das der Preis für die ganze Fahrt?": "Ist dahs dair price fyr dee gahn-tsuh Fahrt?",
+    "Здравствуйте! Как вас зовут?": "Zdravstvuyte! Kak vas zovut?",
+    "Очень приятно! Откуда вы?": "Ochen' priyatno! Otkuda vy?",
+    "Как добраться до вокзала?": "Kak dobrat'sya do vokzala?",
+    "Это далеко? Сколько стоит поездка?": "Eto daleko? Skol'ko stoit poyezdka?",
+    "Я недоволен поездкой. Вы можете помочь?": "Ya nedovolen poyezdkoy. Vy mozhete pomoch'?",
+    "Можете предложить другое решение?": "Mozhete predlozhit' drugoye resheniye?",
+    "Здравствуйте! Сколько стоит поездка?": "Zdravstvuyte! Skol'ko stoit poyezdka?",
+    "Это цена за всю поездку?": "Eto tsena za vsyu poyezdku?",
+    "你好! 你叫什么名字?": "Nǐ hǎo! Nǐ jiào shénme míngzi?",
+    "很高兴认识你! 你来自哪里?": "Hěn gāoxìng rènshi nǐ! Nǐ láizì nǎlǐ?",
+    "请问去火车站怎么走?": "Qǐngwèn qù huǒchēzhàn zěnme zǒu?",
+    "远吗? 车费多少钱?": "Yuǎn ma? Chēfèi duōshao qián?",
+    "我对这次行程不满意。你可以帮忙吗?": "Wǒ duì zhè cì xíngchéng bù mǎnyì. Nǐ kěyǐ bāngmáng ma?",
+    "你可以提供其他解决办法吗?": "Nǐ kěyǐ tígōng qítā jiějué bànfǎ ma?",
+    "你好! 车费多少钱?": "Nǐ hǎo! Chēfèi duōshao qián?",
+    "这是整个行程的价格吗?": "Zhè shì zhěnggè xíngchéng de jiàgé ma?",
+}
 _FINAL_TEXT: Final[str] = "(offline stub model) Done."
 
 
@@ -147,6 +260,16 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
                 }
                 lines = prices.get(language, prices["de"])
         text = lines[min(answers, len(lines) - 1)]
+        if kind == "quest":
+            english_meaning, sinhala_meaning = _PRACTICE_MEANINGS[text]
+            return _call(
+                "say_to_worker",
+                session_id=session_id,
+                text=text,
+                english_meaning=english_meaning,
+                sinhala_meaning=sinhala_meaning,
+                pronunciation=_PRACTICE_PRONUNCIATIONS[text],
+            )
         return _call("say_to_worker", session_id=session_id, text=text)
     return None
 
@@ -230,6 +353,12 @@ class StubLLM:
         call = _next_call({t.name for t in tools}, messages)
         if call is None:
             if any(t.name == "get_learning_plan" for t in tools):
+                sinhala = any(
+                    message.role == "system"
+                    and "write all explanations and learner-facing text in Sinhala"
+                    in message.content
+                    for message in messages
+                )
                 data = _last_result(messages)
                 if "title" in data:
                     phrases = {"de": "Guten Tag!", "ru": "Здравствуйте!", "zh": "你好!"}
@@ -242,12 +371,40 @@ class StubLLM:
                             "ru": "Поездка стоит четыреста рупий. (The ride costs 400 rupees.)",
                             "zh": "车费是四百卢比。(The ride costs 400 rupees.)",
                         }.get(str(data.get("language")), greeting)
+                    if sinhala:
+                        if "price" in topic or "number" in topic:
+                            greeting = {
+                                "de": "Die Fahrt kostet 400 Rupien. (ගමන් ගාස්තුව රුපියල් 400යි.)",
+                                "ru": "Поездка стоит четыреста рупий. (ගමන් ගාස්තුව රුපියල් 400යි.)",
+                                "zh": "车费是四百卢比。(ගමන් ගාස්තුව රුපියල් 400යි.)",
+                            }.get(str(data.get("language")), "මිල රුපියල් 400යි.")
+                        else:
+                            greeting = {
+                                "de": "Guten Tag! (සුභ දවසක්!)",
+                                "ru": "Здравствуйте! (ආයුබෝවන්!)",
+                                "zh": "你好! (ආයුබෝවන්!)",
+                            }.get(str(data.get("language")), "ආයුබෝවන්!")
+                        action = "අමතර පුහුණුව එක් කළා" if data.get("added") else "පුහුණු වන්න"
+                        return LLMResponse(
+                            content=(
+                                f"{action}. මෙය ඔබේ භාෂා ඉගෙනුම් මාර්ගයේ {data['level']} මට්ටමට "
+                                f"ගැළපේ. පුහුණු වීමට කෙටි වාක්‍යයක්: {greeting} "
+                                "දිගටම යාමට නිර්දේශිත මෙහෙයුම විවෘත කරන්න."
+                            )
+                        )
                     return LLMResponse(
                         content=(
                             f"{action}: {data['title']}. "
                             f"This fits your Level {data['level']} language path. "
                             f"A short phrase to practise: {greeting} "
                             "Open the recommended quest to continue at your own pace."
+                        )
+                    )
+                if sinhala:
+                    return LLMResponse(
+                        content=(
+                            "ඔබට ලබාගත හැකි පුහුණු මෙහෙයුම් සම්පූර්ණයි. ඊළඟ පියවර සඳහා "
+                            "ඇගයීම් කාඩ්පත බලන්න. ඊට පෙර අමතර පුහුණුවක් ඉල්ලන්නත් පුළුවන්."
                         )
                     )
                 return LLMResponse(

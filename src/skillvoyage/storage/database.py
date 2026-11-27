@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS workers (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
     job TEXT NOT NULL,
+    job_description TEXT,
     town TEXT NOT NULL,
     support_language TEXT NOT NULL,
     strengths TEXT NOT NULL DEFAULT '[]',
@@ -112,6 +113,9 @@ CREATE TABLE IF NOT EXISTS turns (
     idx INTEGER NOT NULL,
     speaker TEXT NOT NULL,
     text TEXT NOT NULL,
+    english_meaning TEXT,
+    sinhala_meaning TEXT,
+    pronunciation TEXT,
     assessment TEXT,
     timed_out INTEGER NOT NULL DEFAULT 0,
     elapsed_seconds REAL,
@@ -145,6 +149,19 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys = ON")
         self._conn.executescript(SCHEMA)
+        worker_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(workers)").fetchall()
+        }
+        if "job_description" not in worker_columns:
+            self._conn.execute("ALTER TABLE workers ADD COLUMN job_description TEXT")
+            self._conn.commit()
+        turn_columns = {
+            row["name"] for row in self._conn.execute("PRAGMA table_info(turns)").fetchall()
+        }
+        for column in ("english_meaning", "sinhala_meaning", "pronunciation"):
+            if column not in turn_columns:
+                self._conn.execute(f"ALTER TABLE turns ADD COLUMN {column} TEXT")
+        self._conn.commit()
 
     def execute(self, sql: str, params: Sequence[Any] = ()) -> sqlite3.Cursor:
         """Run one write statement and commit it."""

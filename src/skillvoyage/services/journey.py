@@ -20,6 +20,22 @@ _GOALS = {
 }
 
 
+def _progress_counts(items: list[RoadmapItem]) -> tuple[int, int]:
+    """Count active roadmap progress without letting optional practice expand its denominator."""
+    required = [
+        item
+        for item in items
+        if item.status is not RoadmapStatus.SKIPPED and item.added_by != "learning_coach"
+    ]
+    optional_completed = sum(
+        item.status is RoadmapStatus.DONE
+        for item in items
+        if item.added_by == "learning_coach"
+    )
+    completed = sum(item.status is RoadmapStatus.DONE for item in required)
+    return min(completed + optional_completed, len(required)), len(required)
+
+
 class JourneyService:
     """Derive available quests and exam gates from the existing persisted learning rules."""
 
@@ -111,6 +127,7 @@ class JourneyService:
                         "session_id": session.id if session else None,
                     }
                 )
+            completed, total = _progress_counts(scoped)
             levels.append(
                 {
                     "level": int(level),
@@ -119,8 +136,8 @@ class JourneyService:
                     "unlocked": reason is None,
                     "lock_reason": reason,
                     "passed": passed,
-                    "completed": sum(i.status is RoadmapStatus.DONE for i in scoped),
-                    "total": len(scoped),
+                    "completed": completed,
+                    "total": total,
                     "quests": quests,
                     "exam": {
                         "title": "Final language assessment"
@@ -135,14 +152,14 @@ class JourneyService:
                     },
                 }
             )
-        completed = sum(item.status is RoadmapStatus.DONE for item in items)
+        completed, total = _progress_counts(items)
         current = next((level["level"] for level in levels if not level["passed"]), 3)
         return {
             "worker_id": worker_id,
             "language": language,
             "current_level": current,
             "completed_quests": completed,
-            "total_quests": len(items),
+            "total_quests": total,
             "levels": levels,
             "practice": self.practice,
             "path_complete": self._passed(worker_id, language, SpeakingLevel.GUIDE),

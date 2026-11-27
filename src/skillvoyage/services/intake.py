@@ -12,7 +12,13 @@ from skillvoyage.domain.intake import (
     PlacementAdvice,
     ProfileInterpreter,
 )
-from skillvoyage.domain.models import NextStep, SpeakingLevel, SupportLanguage, TargetLanguage
+from skillvoyage.domain.models import (
+    JobType,
+    NextStep,
+    SpeakingLevel,
+    SupportLanguage,
+    TargetLanguage,
+)
 from skillvoyage.errors import ValidationError
 from skillvoyage.services.intake_copy import SINHALA, ReplyLanguage, writes_sinhala
 from skillvoyage.services.roadmap import RoadmapService
@@ -41,6 +47,7 @@ _CHECKS = {
         "车费比我们说好的贵。你可以解释一下吗？",  # noqa: RUF001
     ),
 }
+_MAX_CUSTOM_JOB_LENGTH = 120
 
 
 def _answer(text: str) -> str:
@@ -133,13 +140,24 @@ class IntakeService:
         if conversation.stage == "ready":
             msg = "Your starting roadmap is ready. Continue with your next quest."
             raise ValidationError(msg)
-        conversation.messages.append(IntakeMessage("user", _answer(text)))
+        answer = _answer(text)
+        if conversation.awaiting == "custom_job" and len(answer) > _MAX_CUSTOM_JOB_LENGTH:
+            msg = f"Please keep your occupation to {_MAX_CUSTOM_JOB_LENGTH} characters or fewer."
+            raise ValidationError(msg)
+        conversation.messages.append(IntakeMessage("user", answer))
         _choose_reply_language(conversation, text, language)
         if len(conversation.messages) > 64:
             msg = "Please start a fresh interview to continue."
             raise ValidationError(msg)
         if conversation.stage == "placement":
-            conversation.placement_answers.append(text.strip())
+            conversation.placement_answers.append(answer)
+        elif conversation.awaiting == "custom_job":
+            conversation.profile.custom_job = answer
+        elif (
+            conversation.awaiting == "job"
+            and answer.casefold().rstrip(".!") == "other"
+        ):
+            conversation.profile.job = JobType.OTHER
         else:
             conversation.profile = self._interpreter.extract(
                 conversation.profile,
@@ -164,7 +182,13 @@ class IntakeService:
             (
                 "job",
                 bool(profile.job),
-                "What kind of work do you do with tourists?",
+                "What kind of work do you do with tourists: driver, market seller, homestay host, "
+                "restaurant worker, tour guide, or another role? If none fit, answer Other.",
+            ),
+            (
+                "custom_job",
+                profile.job is not JobType.OTHER or bool(profile.custom_job),
+                "What is your occupation? Please enter a short job title.",
             ),
             (
                 "language",
@@ -195,11 +219,29 @@ class IntakeService:
         ]
         for field, known, english in questions:
             if not known:
+                clarifying_job = (
+                    field == "job" and not opening and conversation.awaiting == "job"
+                )
                 conversation.awaiting = field
+                copy_key = field
+                if clarifying_job:
+                    english = (
+                        "I couldn't match that role yet. Which is closest: driver, market seller, "
+                        "homestay host, restaurant worker, or tour guide? "
+                        "If none fit, answer Other."
+                    )
+                    copy_key = "job_clarify"
                 prefix = ""
-                if opening and profile.job and profile.language:
+                if (
+                    opening
+                    and profile.job
+                    and profile.language
+                    and (profile.job is not JobType.OTHER or profile.custom_job)
+                ):
                     role = (
-                        "tuk-tuk / tourism driver"
+                        profile.custom_job
+                        if profile.job is JobType.OTHER
+                        else "tuk-tuk / tourism driver"
                         if profile.job.value == "driver"
                         else profile.job.value
                     )
@@ -213,7 +255,7 @@ class IntakeService:
                         language=_LANGUAGES[profile.language],
                         role=role,
                     )
-                question = _copy(conversation, field, english, language=language_name)
+                question = _copy(conversation, copy_key, english, language=language_name)
                 conversation.messages.append(IntakeMessage("assistant", prefix + question))
                 return
         if profile.knowledge == "none":
@@ -267,6 +309,7 @@ class IntakeService:
             profile.areas[0],
             SupportLanguage.ENGLISH,
             strengths,
+            job_description=profile.custom_job or None,
         )
         self._repos.progress.set_placement(worker.id, profile.language, advice.level)
         items = self._roadmap.build(

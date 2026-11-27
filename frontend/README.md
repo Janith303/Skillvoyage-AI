@@ -24,7 +24,9 @@ Start the conversational API in a second terminal from the repository root:
 
 By default, Vite proxies `/api` to `http://127.0.0.1:8000`; `VITE_API_URL` can override this. Configure the same proxy when serving a production build. The API uses the SQLite database selected by `SKILLVOYAGE_DB`, so conversations survive refreshes and server restarts.
 
-With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English phrases, asks a fixed interview, and only recommends provisional beginner practice. It cannot validate proficiency or pronunciation. No placement creates a badge.
+With a provider key in `.env`, the Skill Profiler uses the configured model for intent extraction and text placement. Without a key, the UI explicitly labels a limited guided preview: it recognizes common English role descriptions (driver, market seller, homestay host, restaurant worker, and tour guide), clarifies an unrecognized role, and lets workers choose Other to enter and save their occupation. Other roles use general tourism quests. Guided mode only recommends provisional beginner practice; it cannot validate proficiency or pronunciation. No placement creates a badge.
+
+Learning quests can play the AI customer's lines with gTTS and accept microphone answers through the configured Gemini or Groq speech-to-text provider. Voice input is enabled only when a compatible provider is configured; recordings are transcribed and the transcript is assessed. Timed exams remain typed so transcription latency cannot affect the answer limit. Speech playback needs network access the first time a line is generated; generated audio is cached.
 
 ## What is in the scaffold
 
@@ -39,7 +41,7 @@ With a provider key in `.env`, the Skill Profiler uses the configured model for 
 
 ## Who uses it
 
-- **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker or guide. Learns a language, proves it with an exam and gets a badge.
+- **Worker:** a tuk-tuk driver, vendor, homestay host, restaurant worker, guide, or another tourism professional. Learns a language, proves it with an exam and gets a badge.
 - **Tourist:** a German, Russian or Chinese visitor. Finds a verified local who speaks their language, and leaves a review.
 
 Workers and tourists have no login yet. The demo picks a worker from a list.
@@ -49,21 +51,24 @@ Workers and tourists have no login yet. The demo picks a worker from a list.
 ## Entry: `/`
 
 1. The home page has one free-text prompt, with no language picker, suggestions, or worker/tourist shortcuts. Enter submits; Shift+Enter adds a line.
-2. “I'm a tuk-tuk driver and want to impress German customers” starts a worker interview. Job and target language are inferred on the server; missing information is asked rather than silently defaulted.
+2. “I'm a tuk-tuk driver and want to impress German customers” starts a worker interview. Job and target language are inferred on the server; missing information is asked rather than silently defaulted. Workers whose role is not listed can choose Other and enter their occupation, which is saved separately from the learning category.
 3. `/worker?conversation=…` collects work duration, service areas, and local expertise, showing a self-described professional profile alongside the conversation. Refresh resumes the saved interview. Failed model calls preserve the last saved question and revision.
-4. A complete beginner gets a Level 1 recommendation. Someone claiming prior knowledge answers three target-language questions before the profiler recommends a starting level. Text placement is provisional, not a verified speaking qualification.
+4. A complete beginner gets a Level 1 recommendation. Someone claiming prior knowledge answers three target-language questions before the profiler recommends a starting level. Placement questions can be played aloud in the target language, and spoken answers are transcribed when a speech-to-text provider is configured; typing remains available. Text placement is provisional, not a verified speaking qualification.
 5. The existing catalogue and roadmap service build a job-specific roadmap. “Start your next quest” opens the existing speaking partner and speech coach; completed quests update the saved roadmap.
 6. The theme toggle remembers the chosen appearance. Theme changes remount the canvas with an explicit palette; the light theme uses brighter surfaces and readable dark text. The background respects reduced-motion preferences and has a CSS fallback when WebGL is unavailable.
 
-The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding/{id}`, `POST /onboarding/{id}/answers` (text + revision), `POST /sessions` (quests and assessments), `GET /sessions/{id}`, `POST /sessions/{id}/answers`, `GET /search`, and `GET /health`. The broader contracts below remain the roadmap for the other screens.
+The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding/{id}`, `POST /onboarding/{id}/answers` (text + revision), `GET /onboarding/{id}/prompt-audio` (current placement question), `POST /onboarding/{id}/voice-answers` (placement transcription + revision), `POST /sessions` (quests and assessments), `GET /sessions/{id}`, `POST /sessions/{id}/answers`, `GET /search`, and `GET /health`. The broader contracts below remain the roadmap for the other screens.
 
 ### Career roadmap and coaching
 
-After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
+After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Progress counts active required quests; skipped history and newly added optional coach practice do not increase the denominator, while completing coach practice can advance progress up to 100%. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
 
+- The app language toggle supports English and Sinhala. The career journey interface and built-in level/quest descriptions are translated; custom profile details and coach-generated messages remain in their original language.
 - `GET /onboarding/{id}/journey` returns unlocked levels, individual quests, exam eligibility/reasons, scores, badges, weak areas, and the saved next step.
 - `POST /sessions` accepts `kind: quest` and an optional `roadmap_item_id`, or `kind: exam` and `level`. Existing unfinished activities resume rather than creating duplicates. Higher levels require the preceding level assessments; quest ownership and readiness are checked on the server.
-- Assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. These are text assessments; speech recording/verification remains future work.
+- Typed assessment answers include `elapsed_seconds`. The server also measures from its persisted `answer_started_at`, so a refresh or false client duration cannot reset the 45-second answer window. Voice answers are available during placement checks and practice quests when a speech-to-text provider is configured; the profiler or Speech Coach receives the recognized transcript, not the original audio.
+- In practice quests, each AI customer line stays in the target language and includes a saved pronunciation plus English and Sinhala meanings. The app language toggle chooses which meaning is shown; the original target-language line is still the only text sent to speech playback. Exams remain translation-free and pronunciation-free.
+- Speech Coach feedback on activity answers follows the selected app language (English or Sinhala), rather than switching based on the worker profile.
 - In guided mode, assessments are practice only: they can unlock the preview path, but never issue badges or update verified language levels. With a configured model, the existing examiner, rubric, pass mark, badge expiry, and retake rules apply.
 - `POST /onboarding/{id}/coach` accepts `message`. The scoped agent reads the current job/language/level and weak areas, recommends an available quest, and can add explicitly requested suitable repeat practice. Its tools cannot grant badges or insert locked advanced quests. Coaching history is saved.
 
@@ -103,6 +108,7 @@ Choosing an action starts a session and moves to Step 2 with that session open.
 ### Step 4: Quest (`/worker/session/:id`, kind `quest`)
 
 - The agent speaks first, as a tourist in a situation that fits the worker's job.
+- The worker can type an answer or record one in a practice quest. The server transcribes recordings into the conversation; the worker can play the customer's latest line aloud.
 - After each answer, show the coach's feedback before the next line:
   - three scores (understandable, correct, polite), each out of 100%
   - a short feedback sentence in the worker's language
@@ -114,6 +120,7 @@ Choosing an action starts a session and moves to Step 2 with that session open.
 ### Step 5: Exam (`/worker/session/:id`, kind `exam`)
 
 - The worker is taking a test. There is **no feedback during the exam**, and the tourist does not correct mistakes.
+- Exam answers remain typed; microphone answers are limited to untimed practice quests.
 - Each answer has a time limit of 45 seconds. Show a countdown as a guide. The server decides timeouts. If an answer is too slow, show "(answer discarded: too slow)" in the transcript.
 - The exam ends when the agent ends it. The result screen then shows:
   - the total score out of 100 and the pass mark of 75
@@ -211,13 +218,13 @@ The endpoints the backend should provide. They are a proposal for the next build
 
 **Errors:** a rule the user broke returns a 4xx status with `{ "detail": "message" }`. The frontend shows the `detail` text. A failure inside the server returns a 5xx status.
 
-The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` already does all the work. Each endpoint is a thin wrapper around one of its methods, so the agent code does not change.
+The `LearningPlatform` class in `src/skillvoyage/orchestrator.py` handles session turns. Voice-answer requests are transcribed by the audio service and then sent through the same platform method; speech playback synthesizes the saved agent line.
 
 ---
 
 ## Open questions for the team
 
 1. **Login:** none for now, or a simple pick-a-profile screen for the demo?
-2. **Voice:** the browser records the worker's voice and sends it to the server. Do we use the browser's built-in recording, or a library?
-3. **Language of the app itself:** English only for now, or also Sinhala and Tamil for the screens?
+2. **Voice:** practice quests use browser recording and configured Gemini/Groq speech-to-text. Timed exams remain typed so transcription time cannot affect their deadline.
+3. **Additional app languages:** should Tamil be added after English and Sinhala?
 4. **Demo data:** do judges see the seeded workers, or should they be able to create a new worker?

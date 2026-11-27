@@ -23,7 +23,8 @@ _EXTRACT_PROMPT = (
 You are SkillVoyageAI's Skill Profiler. Extract a Sri Lankan tourism worker's profile from
 their conversation. A tuk-tuk driver with German customers needs German (de) and job driver.
 Return a JSON object with exactly these keys:
-goal (string), job (driver/vendor/host/restaurant/guide or null),
+goal (string), job (driver/vendor/host/restaurant/guide/other or null),
+custom_job (the worker's own concise occupation when job is other, otherwise empty string),
 language (de/ru/zh or null), experience (worker's stated work duration/experience or empty string),
 areas (array of named service areas), local_knowledge (their stated routes/places/local expertise
 or empty string), knowledge (none/some/comfortable or null), knowledge_note (their own description).
@@ -101,6 +102,12 @@ class LiveProfileInterpreter:
         except (ValueError, TypeError) as exc:
             msg = "The profiler returned an unsupported job or language."
             raise LLMError(msg) from exc
+        custom_job = _text(raw, "custom_job")
+        if job is JobType.OTHER and not custom_job:
+            custom_job = profile.custom_job
+        if len(custom_job) > 120:
+            msg = "The profiler returned an occupation longer than 120 characters."
+            raise LLMError(msg)
         areas = raw.get("areas", [])
         knowledge = raw.get("knowledge")
         if (
@@ -114,6 +121,7 @@ class LiveProfileInterpreter:
         return IntakeProfile(
             goal=_text(raw, "goal"),
             job=job,
+            custom_job=custom_job if job is JobType.OTHER else "",
             language=language,
             experience=_text(raw, "experience"),
             areas=tuple(areas),
@@ -155,15 +163,35 @@ class GuidedProfileInterpreter:
         """Recognize common explicit phrases; the UI labels this as guided mode."""
         text = messages[-1].text
         result = replace(profile, goal=profile.goal or messages[0].text)
+        if awaiting == "job" and re.fullmatch(
+            r"\s*(?:other|something else|another (?:job|occupation|profession))\s*[.!]?\s*",
+            text,
+            re.I,
+        ):
+            result.job = JobType.OTHER
         jobs = {
-            JobType.DRIVER: r"tuk[ -]?tuk|\bdriver\b|ටුක්|රියදුරු",
-            JobType.HOST: r"homestay|\bhost\b|home ?stay",
-            JobType.VENDOR: r"\bvendor\b|\bseller\b|\bshopkeeper\b|වෙළෙන්දා",
-            JobType.RESTAURANT: r"restaurant|\bwaiter\b|\bwaitress\b|රෙස්ටුරන්",
-            JobType.GUIDE: r"\bguide\b|මාර්ගෝපදේශක",
+            JobType.DRIVER: (
+                r"tuk[ -]?tuk|\bdriver\b|\btaxi\b|\bchauffeur\b|"
+                r"\bthree[- ]wheeler\b|ටුක්|රියදුරු"
+            ),
+            JobType.HOST: r"homestay|\bhost\b|home ?stay|guest ?house|\bhotel\b|\blodge\b",
+            JobType.VENDOR: (
+                r"\bvendor\b|\bsell(?:er|ing|s)?\b|\bshopkeeper\b|\bshop\b|"
+                r"\bmarket\b|\bmerchant\b|වෙළෙන්දා"
+            ),
+            JobType.RESTAURANT: (
+                r"restaurant|\bwaiter\b|\bwaitress\b|\bserver\b|\bcook\b|"
+                r"\bchef\b|\bcafe\b|\bcafé\b|රෙස්ටුරන්"
+            ),
+            JobType.GUIDE: (
+                r"\bguide\b|\btake tourists on tours?\b|\blead tours?\b|"
+                r"\bshow tourists around\b|මාර්ගෝපදේශක"
+            ),
         }
         for job, pattern in jobs.items():
-            if (result.job is None or awaiting == "job") and re.search(pattern, text, re.I):
+            if (
+                result.job is None or awaiting == "job"
+            ) and re.search(pattern, text, re.I):
                 result.job = job
                 break
         for language, pattern in (

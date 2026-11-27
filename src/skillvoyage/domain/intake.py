@@ -13,6 +13,7 @@ class IntakeProfile:
 
     goal: str = ""
     job: JobType | None = None
+    custom_job: str = ""
     language: TargetLanguage | None = None
     experience: str = ""
     areas: tuple[str, ...] = ()

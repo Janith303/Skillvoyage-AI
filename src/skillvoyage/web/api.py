@@ -6,20 +6,36 @@ from dataclasses import asdict, replace
 from threading import RLock
 from typing import Any, Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter, LiveProfileInterpreter
 from skillvoyage.agents.learning_coach import run_learning_coach
+from skillvoyage.audio import (
+    AudioClip,
+    FallbackSTT,
+    SpeechToText,
+    TextToSpeech,
+    build_stt_clients,
+    build_tts,
+)
 from skillvoyage.config import Settings
 from skillvoyage.domain.booking import BookingRequest
 from skillvoyage.domain.intake import ProfileInterpreter
 from skillvoyage.domain.learning import SessionKind, Speaker
 from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
-from skillvoyage.errors import LLMError, NotFoundError, SkillVoyageError, ValidationError
+from skillvoyage.errors import (
+    AudioError,
+    ConfigurationError,
+    LLMError,
+    NotFoundError,
+    SkillVoyageError,
+    ValidationError,
+)
 from skillvoyage.llm.factory import build_llm
 from skillvoyage.llm.stub import StubLLM
 from skillvoyage.orchestrator import LearningPlatform, TurnOutcome
@@ -66,12 +82,31 @@ class SessionAnswer(BaseModel):
 
     text: str = Field(min_length=1, max_length=4000)
     elapsed_seconds: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    ui_language: Literal["en", "si"] = "en"
+
+
+_MAX_AUDIO_BYTES = 10 * 1024 * 1024
+_FEEDBACK_LANGUAGES: dict[Literal["en", "si"], Literal["English", "Sinhala"]] = {
+    "en": "English",
+    "si": "Sinhala",
+}
+_AUDIO_FORMATS = {
+    "audio/webm": "webm",
+    "audio/ogg": "ogg",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/mp4": "mp4",
+    "audio/m4a": "m4a",
+}
 
 
 class CoachQuestion(BaseModel):
     """A learner's request for level-aware help or focused extra practice."""
 
     message: str = Field(min_length=1, max_length=4000)
+    ui_language: Literal["en", "si"] = "en"
 
 
 class AssistantQuestion(BaseModel):
@@ -113,6 +148,8 @@ class GuideIdentity(BaseModel):
 def create_api(
     ctx: AppContext | None = None,
     intake: IntakeService | None = None,
+    stt: SpeechToText | None = None,
+    tts: TextToSpeech | None = None,
 ) -> FastAPI:
     """Build the local API; tests inject offline dependencies and an in-memory database."""
     owned_db: Database | None = None
@@ -123,6 +160,12 @@ def create_api(
         include_drafts = settings.show_draft_knowledge
         live = bool(settings.providers)
         llm = build_llm(settings) if live else StubLLM()
+        if stt is None:
+            stt_clients = build_stt_clients(settings)
+            if stt_clients:
+                stt = FallbackSTT(stt_clients)
+        if tts is None:
+            tts = build_tts(settings)
         owned_db = Database(settings.db_path, check_same_thread=False)
         ctx = AppContext.create(llm, owned_db, tuning=Tuning.load(settings.tuning_path))
         if not ctx.repos.workers.list_all():  # first start on an empty database: demo guides
@@ -156,6 +199,13 @@ def create_api(
     )
     lock = RLock()
 
+    def with_audio_capabilities(state: dict[str, Any]) -> dict[str, Any]:
+        return {
+            **state,
+            "voice_input_enabled": stt is not None,
+            "voice_output_enabled": tts is not None,
+        }
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
@@ -173,7 +223,11 @@ def create_api(
     @app.exception_handler(SkillVoyageError)
     async def application_error(_request: Request, exc: SkillVoyageError) -> JSONResponse:
         status = (
-            404 if isinstance(exc, NotFoundError) else 503 if isinstance(exc, LLMError) else 400
+            404
+            if isinstance(exc, NotFoundError)
+            else 503
+            if isinstance(exc, (LLMError, AudioError, ConfigurationError))
+            else 400
         )
         detail = (
             "The language coach is temporarily unavailable. Your previous answers are saved. "
@@ -187,19 +241,102 @@ def create_api(
     def start(body: OpeningPrompt) -> dict[str, Any]:
         """Extract the opening intent and start worker discovery."""
         with lock:
-            return service.start(body.prompt, body.language)
+            return with_audio_capabilities(service.start(body.prompt, body.language))
 
     @app.get("/onboarding/{conversation_id}")
     def resume(conversation_id: str) -> dict[str, Any]:
         """Resume profile discovery and its saved roadmap."""
         with lock:
-            return service.get(conversation_id)
+            return with_audio_capabilities(service.get(conversation_id))
 
     @app.post("/onboarding/{conversation_id}/answers")
     def answer(conversation_id: str, body: InterviewAnswer) -> dict[str, Any]:
         """Continue discovery or the provisional knowledge check."""
         with lock:
-            return service.reply(conversation_id, body.text, body.revision, body.language)
+            return with_audio_capabilities(
+                service.reply(conversation_id, body.text, body.revision, body.language)
+            )
+
+    @app.get("/onboarding/{conversation_id}/prompt-audio")
+    def onboarding_prompt_audio(conversation_id: str, revision: int = Query(ge=0)) -> Response:
+        """Speak the current placement question in its target language."""
+        speaker = tts
+        if speaker is None:
+            raise ConfigurationError("Speech playback is not configured.")
+        with lock:
+            state = service.get(conversation_id)
+            if state["stage"] != "placement" or state["awaiting"] != "placement":
+                raise ValidationError("There is no active placement question to play.")
+            if state["revision"] != revision:
+                raise ValidationError("This placement question has changed. Reload the page.")
+            language = state["profile"]["language"]
+            if language is None:
+                raise ValidationError("This placement question has no target language.")
+            latest = state["messages"][-1]
+            if latest["role"] != "assistant":
+                raise ValidationError("There is no active placement question to play.")
+            text = latest["text"].rsplit("\n\n", 1)[-1].strip()
+            clip = speaker.synthesize(text, TargetLanguage(language).value)
+            return Response(
+                content=clip.data,
+                media_type=clip.mime_type,
+                headers={"Cache-Control": "no-store"},
+            )
+
+    @app.post("/onboarding/{conversation_id}/voice-answers")
+    async def onboarding_voice_answer(
+        conversation_id: str,
+        request: Request,
+        revision: int = Query(ge=0),
+        ui_language: Literal["en", "si"] = "en",
+    ) -> dict[str, Any]:
+        """Transcribe a spoken placement answer and continue the existing intake flow."""
+        transcriber = stt
+        if transcriber is None:
+            raise ConfigurationError(
+                "Voice answers need a configured Gemini or Groq speech-to-text provider."
+            )
+        media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        audio_format = _AUDIO_FORMATS.get(media_type)
+        if audio_format is None:
+            raise ValidationError("Use a WebM, Ogg, WAV, or MP3 voice recording.")
+        audio_data = await request.body()
+        if not audio_data:
+            raise ValidationError("The voice recording is empty.")
+        if len(audio_data) > _MAX_AUDIO_BYTES:
+            raise ValidationError("Voice recordings must be 10 MB or smaller.")
+
+        def transcribe_and_reply() -> dict[str, Any]:
+            with lock:
+                state = service.get(conversation_id)
+                if state["stage"] != "placement" or state["awaiting"] != "placement":
+                    raise ValidationError("Voice answers are currently available during placement.")
+                language = state["profile"]["language"]
+                if language is None:
+                    raise ValidationError("Choose a target language before answering by voice.")
+                transcript = transcriber.transcribe(
+                    AudioClip(audio_data, audio_format),
+                    TargetLanguage(language).value,
+                )
+                text = transcript.text.strip()
+                if not text:
+                    raise ValidationError(
+                        "No speech was recognized. Try recording again or type your answer."
+                    )
+                if len(text) > 4000:
+                    raise ValidationError("The recognized answer is too long. Please try again.")
+                conversation = service.reply(
+                    conversation_id,
+                    text,
+                    revision,
+                    ui_language,
+                )
+                return {
+                    "transcript": text,
+                    "conversation": with_audio_capabilities(conversation),
+                }
+
+        return await run_in_threadpool(transcribe_and_reply)
 
     def ready_worker(conversation_id: str) -> tuple[dict[str, Any], int, TargetLanguage]:
         state = service.get(conversation_id)
@@ -230,6 +367,7 @@ def create_api(
                 state["profile"],
                 state["coach_messages"],
                 body.message.strip(),
+                body.ui_language,
             )
             service.save_coaching(conversation_id, body.message.strip(), response["reply"])
             return response
@@ -266,6 +404,8 @@ def create_api(
                 "session": asdict(context.sessions.get(session_id)),
                 "turns": [asdict(turn) for turn in context.sessions.turns(session_id)],
                 "mode": "live" if service.live else "guided",
+                "voice_input_enabled": stt is not None,
+                "voice_output_enabled": tts is not None,
             }
 
     @app.post("/sessions/{session_id}/answers")
@@ -275,7 +415,90 @@ def create_api(
             session = context.sessions.get(session_id)
             if session.kind is SessionKind.EXAM and body.elapsed_seconds is None:
                 raise ValidationError("Assessment answers must include their elapsed time.")
-            return asdict(platform.reply(session_id, body.text, body.elapsed_seconds))
+            return asdict(
+                platform.reply(
+                    session_id,
+                    body.text,
+                    body.elapsed_seconds,
+                    feedback_language=_FEEDBACK_LANGUAGES[body.ui_language],
+                )
+            )
+
+    @app.post("/sessions/{session_id}/voice-answers")
+    async def session_voice_answer(
+        session_id: int,
+        request: Request,
+        ui_language: Literal["en", "si"] = "en",
+    ) -> dict[str, Any]:
+        """Transcribe a practice recording, then pass its text through the existing platform."""
+        transcriber = stt
+        if transcriber is None:
+            raise ConfigurationError(
+                "Voice answers need a configured Gemini or Groq speech-to-text provider."
+            )
+        media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        audio_format = _AUDIO_FORMATS.get(media_type)
+        if audio_format is None:
+            raise ValidationError("Use a WebM, Ogg, WAV, or MP3 voice recording.")
+        audio_data = await request.body()
+        if not audio_data:
+            raise ValidationError("The voice recording is empty.")
+        if len(audio_data) > _MAX_AUDIO_BYTES:
+            raise ValidationError("Voice recordings must be 10 MB or smaller.")
+
+        def transcribe_and_reply() -> dict[str, Any]:
+            with lock:
+                session = context.sessions.get(session_id)
+                if session.kind is not SessionKind.QUEST:
+                    raise ValidationError(
+                        "Voice answers are currently available in practice quests only."
+                    )
+                transcript = transcriber.transcribe(
+                    AudioClip(audio_data, audio_format),
+                    session.language.value if session.language else None,
+                )
+                text = transcript.text.strip()
+                if not text:
+                    raise ValidationError(
+                        "No speech was recognized. Try recording again or type your answer."
+                    )
+                if len(text) > 4000:
+                    raise ValidationError("The recognized answer is too long. Please try again.")
+                return {
+                    "transcript": text,
+                    "outcome": asdict(
+                        platform.reply(
+                            session_id,
+                            text,
+                            feedback_language=_FEEDBACK_LANGUAGES[ui_language],
+                        )
+                    ),
+                }
+
+        return await run_in_threadpool(transcribe_and_reply)
+
+    @app.get("/sessions/{session_id}/turns/{turn_index}/audio")
+    def session_turn_audio(session_id: int, turn_index: int) -> Response:
+        """Speak an agent's saved line aloud in the session's target language."""
+        speaker = tts
+        if speaker is None:
+            raise ConfigurationError("Speech playback is not configured.")
+        with lock:
+            session = context.sessions.get(session_id)
+            turns = context.sessions.turns(session_id)
+            turn = next((item for item in turns if item.index == turn_index), None)
+            if turn is None:
+                raise NotFoundError(f"Turn {turn_index} not found in session {session_id}.")
+            if turn.speaker is not Speaker.AGENT:
+                raise ValidationError("Only the customer's lines can be played aloud.")
+            if session.language is None:
+                raise ValidationError("This session has no target language for speech playback.")
+            clip = speaker.synthesize(turn.text, session.language.value)
+            return Response(
+                content=clip.data,
+                media_type=clip.mime_type,
+                headers={"Cache-Control": "private, max-age=3600"},
+            )
 
     @app.get("/search")
     def search(language: TargetLanguage, town: str | None = None) -> list[dict[str, Any]]:
@@ -285,7 +508,8 @@ def create_api(
                 {
                     "worker_id": item.worker.id,
                     "name": item.worker.name,
-                    "job": item.worker.job,
+                    "job": item.worker.job.value,
+                    "job_description": item.worker.job_description,
                     "town": item.worker.town,
                     "verified_level": item.verified_level,
                     "score": item.score,
@@ -302,7 +526,13 @@ def create_api(
         """Workers for the demo picker and the tourist directory."""
         with lock:
             return [
-                {"id": w.id, "name": w.name, "job": w.job.value, "town": w.town}
+                {
+                    "id": w.id,
+                    "name": w.name,
+                    "job": w.job.value,
+                    "job_description": w.job_description,
+                    "town": w.town,
+                }
                 for w in context.repos.workers.list_all()
             ]
 
@@ -318,6 +548,7 @@ def create_api(
                     "id": worker.id,
                     "name": worker.name,
                     "job": worker.job.value,
+                    "job_description": worker.job_description,
                     "town": worker.town,
                 },
                 "roadmap": context.roadmap.summary(worker_id, language),
@@ -338,7 +569,7 @@ def create_api(
             "id": booking.id,
             "worker_id": booking.worker_id,
             "worker_name": guide.name,
-            "worker_job": guide.job.value,
+            "worker_job": guide.job_description or guide.job.value,
             "worker_town": guide.town,
             "tourist_name": booking.tourist_name,
             "language": booking.language.value,

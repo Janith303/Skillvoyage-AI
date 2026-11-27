@@ -39,7 +39,7 @@ export default function Home() {
   }
 
   return (
-    <div className="stack-xl">
+    <div className="stack-xl home-page">
       <section className="hero">
         <div className="hero-grid">
           <div className="hero-copy">
@@ -48,7 +48,9 @@ export default function Home() {
               Verified local guides across Sri Lanka
             </span>
             <h1 className="hero-title">
-              Discover the island <span className="accent">through</span> <span className="accent-green">local eyes</span>
+              <span className="hero-title-line">Discover the island</span>
+              <span className="accent">through</span>{" "}
+              <span className="accent-green">local eyes</span>
             </h1>
             <p className="lead">
               Connect with guides who speak your language, know the hidden corners, and have proved it in a spoken exam.
@@ -90,7 +92,7 @@ export default function Home() {
 
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-blob">
-              <div className="hero-photo" />
+              <img className="hero-photo" src="/images/trust-guide-exact-hero-photo.png" alt="" />
             </div>
             <div className="hero-chip">
               <Icon><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></Icon>
@@ -104,7 +106,10 @@ export default function Home() {
 
         <form className="hero-search" onSubmit={submit} role="search" aria-label="Search guides">
           <label className="field">
-            <span>Language</span>
+            <span className="search-field-label">
+              <Icon><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 010 18m0-18a14 14 0 000 18" /></Icon>
+              Language
+            </span>
             <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
               {(Object.keys(LANGUAGE_LABELS) as Language[]).map((code) => (
                 <option key={code} value={code}>{LANGUAGE_LABELS[code]}</option>
@@ -112,19 +117,35 @@ export default function Home() {
             </select>
           </label>
           <label className="field">
-            <span>Town</span>
+            <span className="search-field-label">
+              <Icon><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1116 0z" /><circle cx="12" cy="10" r="2.5" /></Icon>
+              Town
+            </span>
             <input value={town} onChange={(event) => setTown(event.target.value)} placeholder="Kandy, Ella, Galle…" maxLength={80} />
           </label>
           <button className="btn btn-primary btn-lg" type="submit">Search guides</button>
         </form>
       </section>
 
-      <section id="how" aria-labelledby="how-title">
+      <section id="how" className="home-how" aria-labelledby="how-title">
         <h2 id="how-title" className="section-title">How it works</h2>
-        <div className="grid-3">
+        <div className="grid-3 home-how-grid">
           {STEPS.map((step) => (
             <article key={step.n} className="card step">
-              <span className="step-number">{step.n}</span>
+              <div className="step-card-heading">
+                <span className="step-number">{step.n}</span>
+                <span className="step-icon" aria-hidden="true">
+                  <Icon>
+                    {step.n === "1" ? (
+                      <><path d="M12 3l7 3v5c0 4.7-3 7.8-7 10-4-2.2-7-5.3-7-10V6z" /><path d="m9 12 2 2 4-4" /></>
+                    ) : step.n === "2" ? (
+                      <><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.4" /></>
+                    ) : (
+                      <><path d="m12 3 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.4 6.8 19l1-5.8-4.2-4.1 5.8-.8z" /></>
+                    )}
+                  </Icon>
+                </span>
+              </div>
               <h3>{step.title}</h3>
               <p className="muted">{step.text}</p>
             </article>
@@ -133,23 +154,40 @@ export default function Home() {
       </section>
 
       {featured.length > 0 && (
-        <section aria-labelledby="featured">
-          <div className="section-head">
-            <h2 id="featured" className="section-title">German-speaking guides</h2>
-            <Link to="/search?language=de">See all</Link>
-          </div>
-          <div className="grid-3">
-            {featured.map((guide) => <GuideCard key={guide.worker_id} guide={guide} language="de" />)}
+        <section className="home-featured" aria-labelledby="featured">
+          <div className="home-featured-content">
+            <div className="section-head">
+              <h2 id="featured" className="section-title">German-speaking guides</h2>
+              <Link to="/search?language=de">See all</Link>
+            </div>
+            <div className="grid-3 home-featured-grid">
+              {featured.map((guide) => <GuideCard key={guide.worker_id} guide={guide} language="de" />)}
+            </div>
           </div>
         </section>
       )}
 
-      <section className="band">
-        <div>
-          <h2 className="section-title">Not sure where to go?</h2>
-          <p className="muted">Routes checked by local guides: temples, hill trains, beaches and safaris.</p>
+      <section className="home-assistant-promo">
+        <div className="home-promo-copy">
+          <span className="home-promo-icon" aria-hidden="true">
+            <Icon><path d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20z" /><path d="M8.5 4v13.5m7-11V20" /><path d="m12 8 1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z" /></Icon>
+          </span>
+          <div>
+            <h2 className="section-title">Not sure where to go?</h2>
+            <p>Get personalized ideas with our AI Travel Assistant.</p>
+          </div>
         </div>
-        <Link className="btn btn-primary" to="/routes">Browse routes</Link>
+        <div className="home-promo-actions">
+          <button
+            className="btn home-promo-button"
+            type="button"
+            onClick={() => window.dispatchEvent(new Event("lanka-assistant-open"))}
+          >
+            <Icon><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7z" /><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z" /></Icon>
+            Try AI Travel Assistant
+            <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </section>
     </div>
   );

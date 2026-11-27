@@ -114,7 +114,9 @@ def worker_screen(state: AppState) -> None:
     """Pick a worker, see their roadmap and badges, and run sessions with them."""
     st.header("Worker")
     workers = state.ctx.repos.workers.list_all()
-    choices = {f"{w.name} ({w.job.value}, {w.town})": w.id for w in workers}
+    choices = {
+        f"{w.name} ({w.job_description or w.job.value}, {w.town})": w.id for w in workers
+    }
     label = st.selectbox("Worker", list(choices), key="worker")
     worker_id = choices[label]
     language = TargetLanguage(
@@ -180,7 +182,7 @@ def tourist_screen(state: AppState) -> None:
             [
                 {
                     "name": m.worker.name,
-                    "job": m.worker.job.value,
+                    "job": m.worker.job_description or m.worker.job.value,
                     "town": m.worker.town,
                     "verified level": int(m.verified_level),
                     "score": m.score,

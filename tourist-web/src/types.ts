@@ -19,6 +19,7 @@ export interface Guide {
   id: number;
   name: string;
   job: string;
+  job_description?: string | null;
   town: string;
 }
 
@@ -26,6 +27,7 @@ export interface SearchResult {
   worker_id: number;
   name: string;
   job: string;
+  job_description?: string | null;
   town: string;
   verified_level: number;
   score: number;

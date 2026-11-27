@@ -79,6 +79,9 @@ class Turn:
     assessment: TurnAssessment | None = None
     timed_out: bool = False
     elapsed_seconds: float | None = None
+    english_meaning: str | None = None
+    sinhala_meaning: str | None = None
+    pronunciation: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

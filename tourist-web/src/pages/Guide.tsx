@@ -61,7 +61,7 @@ export default function Guide() {
             <span className="avatar avatar-lg" aria-hidden="true">{initials}</span>
             <div>
               <h1 className="page-title">{guide.worker.name}</h1>
-              <p className="muted capitalize">{guide.worker.job} · {guide.worker.town}</p>
+              <p className="muted capitalize">{guide.worker.job_description || guide.worker.job} · {guide.worker.town}</p>
             </div>
           </div>
           <h2 className="section-title">Verified in {LANGUAGE_LABELS[language]}</h2>

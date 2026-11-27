@@ -134,7 +134,7 @@ src/skillvoyage/
   storage/           SQLite schema and repositories (the only place with SQL), demo seed
   llm/               provider-neutral client, OpenAI-compatible adapter, fallback router,
                      offline stub model
-  audio/             speech-to-text and text-to-speech (wired in the modules, not yet in sessions)
+  audio/             speech-to-text and text-to-speech for learning sessions
   web/api.py         the HTTP API used by both websites
   web/app.py         older Streamlit screens (offline prototype)
   cli/               command-line tools (see below)
@@ -186,15 +186,14 @@ would need an open model, for example from Hugging Face.
 
 ## Status
 
-**Working:** the agent loop, the session rules, roadmap and placement, quests with coaching,
-exams with badges (tested offline), ranking, the booking flow, the assistant with local knowledge,
-both websites, and a live Gemini run of interview, placement and quest.
+**Working:** the agent loop, the session rules, roadmap and placement, quests with coaching and
+voice input/output, exams with badges (tested offline), ranking, the booking flow, the assistant
+with local knowledge, both websites, and a live Gemini run of interview, placement and quest.
 
 **Not finished:**
 - The coach is still too lenient on grammar errors in the calibration set.
 - The exam has not yet been run end to end with a live model.
 - Sinhala and Tamil output has not been checked by a native speaker.
-- Speech is not yet part of sessions. Workers type their answers.
 - Booking has no login, and requests are not translated for guides.
 - The local routes are unverified drafts until a local guide checks them.
 - The tourist site's name ("Trust Guide") should be checked as a trademark before launch.

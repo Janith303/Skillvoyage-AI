@@ -1,6 +1,7 @@
 """The prompt-to-profile journey, saved state, placement integrity, and HTTP contract."""
 
 import json
+import sqlite3
 from datetime import date
 
 import pytest
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter, LiveProfileInterpreter
 from skillvoyage.domain.intake import IntakeConversation, IntakeMessage, IntakeProfile
+from skillvoyage.domain.models import JobType
 from skillvoyage.errors import LLMError, ValidationError
 from skillvoyage.llm import ScriptedLLM, say
 from skillvoyage.llm.stub import StubLLM
@@ -97,6 +99,112 @@ def test_unknown_work_and_language_are_asked_instead_of_defaulted(intake_setup):
     assert state["profile"]["language"] == "ru"
 
 
+@pytest.mark.parametrize(
+    ("answer", "job"),
+    [
+        ("I drive a taxi for visitors.", JobType.DRIVER),
+        ("I sell souvenirs at the market.", JobType.VENDOR),
+        ("I run a guesthouse.", JobType.HOST),
+        ("I work as a restaurant server.", JobType.RESTAURANT),
+        ("I take tourists on tours around town.", JobType.GUIDE),
+    ],
+)
+def test_guided_interview_recognizes_common_job_descriptions(intake_setup, answer, job):
+    service, _ = intake_setup
+    state = service.start("I want to learn German for my customers.")
+    assert state["awaiting"] == "job"
+
+    state = _reply(service, state, answer)
+
+    assert state["profile"]["job"] == job
+    assert state["awaiting"] == "experience"
+
+
+def test_unrecognized_job_gets_a_clarification_and_can_continue(intake_setup):
+    service, _ = intake_setup
+    state = service.start("I want to learn German for my customers.")
+    original_question = state["messages"][-1]["text"]
+
+    state = _reply(service, state, "I work on a tea farm.")
+
+    assert state["awaiting"] == "job"
+    assert state["messages"][-1]["text"] != original_question
+    assert "Which is closest" in state["messages"][-1]["text"]
+
+    state = _reply(service, state, "I sell tea in the market.")
+
+    assert state["profile"]["job"] == JobType.VENDOR
+    assert state["awaiting"] == "experience"
+
+
+def test_other_job_captures_occupation_persists_it_and_uses_general_quests(intake_setup):
+    service, ctx = intake_setup
+    state = service.start("I want to learn German for my customers.")
+
+    def reject_job_extraction(profile, messages, awaiting):
+        assert awaiting != "job"
+        return GuidedProfileInterpreter().extract(profile, messages, awaiting)
+
+    service._interpreter.extract = reject_job_extraction
+    state = _reply(service, state, "Other")
+    assert state["profile"]["job"] == JobType.OTHER
+    assert state["awaiting"] == "custom_job"
+    assert "What is your occupation?" in state["messages"][-1]["text"]
+
+    state = _reply(service, state, "Surf instructor")
+    assert state["profile"]["custom_job"] == "Surf instructor"
+    assert state["awaiting"] == "experience"
+    state = _reply(service, state, "4 years")
+    state = _reply(service, state, "Galle")
+    state = _reply(service, state, "No German yet.")
+
+    assert state["stage"] == "ready"
+    assert state["profile"]["custom_job"] == "Surf instructor"
+    assert service.get(state["id"]) == state
+    worker = ctx.repos.workers.get(state["worker_id"])
+    assert worker.job is JobType.OTHER
+    assert worker.job_description == "Surf instructor"
+    assert state["roadmap"][0]["quest_id"] == "greetings-l1"
+    assert not any(item["quest_id"] == "transport-l2" for item in state["roadmap"])
+
+
+def test_database_adds_custom_occupation_column_to_existing_worker_table(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE workers ("
+        "id INTEGER PRIMARY KEY, name TEXT NOT NULL, job TEXT NOT NULL, town TEXT NOT NULL, "
+        "support_language TEXT NOT NULL, strengths TEXT NOT NULL DEFAULT '[]', "
+        "strengths_confirmed INTEGER NOT NULL DEFAULT 0)"
+    )
+    connection.commit()
+    connection.close()
+
+    db = Database(str(path))
+    columns = {row["name"] for row in db.query_all("PRAGMA table_info(workers)")}
+
+    assert "job_description" in columns
+    db.close()
+
+
+def test_database_adds_turn_meaning_columns_to_existing_turns_table(tmp_path):
+    path = tmp_path / "legacy.sqlite"
+    connection = sqlite3.connect(path)
+    connection.execute(
+        "CREATE TABLE turns (id INTEGER PRIMARY KEY, session_id INTEGER NOT NULL, "
+        "idx INTEGER NOT NULL, speaker TEXT NOT NULL, text TEXT NOT NULL, assessment TEXT, "
+        "timed_out INTEGER NOT NULL DEFAULT 0, elapsed_seconds REAL)"
+    )
+    connection.commit()
+    connection.close()
+
+    db = Database(str(path))
+    columns = {row["name"] for row in db.query_all("PRAGMA table_info(turns)")}
+
+    assert {"english_meaning", "sinhala_meaning", "pronunciation"} <= columns
+    db.close()
+
+
 def test_stale_duplicate_answer_cannot_advance_the_interview(intake_setup):
     service, _ = intake_setup
     state = service.start(PROMPT)
@@ -127,6 +235,7 @@ def test_live_profile_context_is_untrusted_and_level_requires_valid_evidence():
                     {
                         "goal": "Learn German",
                         "job": "driver",
+                        "custom_job": "",
                         "language": "de",
                         "experience": "",
                         "areas": [],
