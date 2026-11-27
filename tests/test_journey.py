@@ -183,6 +183,28 @@ def test_coach_recommends_current_level_and_saves_requested_repeat_practice(jour
     assert len(intake.get(state["id"])["coach_messages"]) == 6
 
 
+def test_optional_coach_practice_does_not_reduce_progress_and_completion_advances_it(
+    journey_setup,
+):
+    client, ctx, _, state = journey_setup
+    before = _journey(client, state)
+    response = client.post(
+        f"/onboarding/{state['id']}/coach",
+        json={"message": "Add extra prices practice"},
+    )
+    assert response.status_code == 200
+    item_id = response.json()["recommended_item_id"]
+
+    after_adding = _journey(client, state)
+    assert after_adding["total_quests"] == before["total_quests"]
+    assert after_adding["completed_quests"] == before["completed_quests"]
+
+    ctx.roadmap.complete(item_id)
+    after_completion = _journey(client, state)
+    assert after_completion["total_quests"] == before["total_quests"]
+    assert after_completion["completed_quests"] == before["completed_quests"] + 1
+
+
 def test_coach_tools_cannot_insert_locked_advanced_practice(journey_setup):
     _, ctx, _, state = journey_setup
     llm = ScriptedLLM(

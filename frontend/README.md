@@ -61,7 +61,7 @@ The endpoints implemented for this flow are `POST /onboarding`, `GET /onboarding
 
 ### Career roadmap and coaching
 
-After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
+After discovery, the worker sees a full career-learning dashboard: level navigation, selectable quest cards, saved progress, profile details, a personal coach, and an assessment at each level. Progress counts active required quests; skipped history and newly added optional coach practice do not increase the denominator, while completing coach practice can advance progress up to 100%. Level 3 is the final language assessment. Passing it completes the language path; it does not confer a professional guide licence or guarantee employment.
 
 - The app language toggle supports English and Sinhala. The career journey interface and built-in level/quest descriptions are translated; custom profile details and coach-generated messages remain in their original language.
 - `GET /onboarding/{id}/journey` returns unlocked levels, individual quests, exam eligibility/reasons, scores, badges, weak areas, and the saved next step.
