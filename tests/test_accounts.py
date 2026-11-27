@@ -1,7 +1,7 @@
 """Cross-site identities, private bookings, guide ownership and administrator controls."""
 
 import sqlite3
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from skillvoyage.agents import AppContext
 from skillvoyage.agents.intake_profiler import GuidedProfileInterpreter
 from skillvoyage.domain.models import SpeakingLevel, TargetLanguage
-from skillvoyage.errors import AuthenticationError, ValidationError
+from skillvoyage.errors import AuthenticationError, AuthorizationError, ValidationError
 from skillvoyage.llm.stub import StubLLM
 from skillvoyage.services.accounts import SESSION_SECONDS, AccountService
 from skillvoyage.services.guide_admin import GuideAdministration
@@ -441,6 +441,12 @@ def test_existing_worker_without_an_intake_keeps_their_identity_and_badges(world
 def test_existing_database_migration_preserves_unowned_booking_history(tmp_path):
     path = tmp_path / "legacy.db"
     legacy_schema = SCHEMA.replace("    tourist_account_id INTEGER REFERENCES accounts(id),\n", "")
+    legacy_schema = legacy_schema.replace(
+        "    expires_on TEXT NOT NULL,\n"
+        "    source TEXT NOT NULL DEFAULT 'exam' CHECK (source IN ('exam', 'admin')),\n"
+        "    revoked INTEGER NOT NULL DEFAULT 0",
+        "    expires_on TEXT NOT NULL",
+    )
     conn = sqlite3.connect(path)
     conn.executescript(legacy_schema)
     conn.execute(
@@ -452,6 +458,10 @@ def test_existing_database_migration_preserves_unowned_booking_history(tmp_path)
         "(worker_id, tourist_name, language, message, status, requested_on) "
         "VALUES (1, 'Old traveller', 'de', 'Old trip', 'completed', '2025-01-01')"
     )
+    conn.execute(
+        "INSERT INTO badges (worker_id, language, level, score, issued_on, expires_on) "
+        "VALUES (1, 'de', 2, 85, '2025-01-01', '2027-01-01')"
+    )
     conn.commit()
     conn.close()
     db = Database(str(path))
@@ -462,6 +472,10 @@ def test_existing_database_migration_preserves_unowned_booking_history(tmp_path)
         assert trip.tourist_name == "Old traveller"
         assert trip.status.value == "completed"
         assert ctx.repos.workers.get(1).name == "Existing guide"
+        badge = ctx.repos.badges.list_for_worker(1)[0]
+        assert badge.source == "exam"
+        assert badge.revoked is False
+        assert badge.score == 85
     finally:
         db.close()
 
@@ -525,6 +539,12 @@ def test_admin_verification_updates_search_bookings_and_learning_without_fake_ex
         assert ctx.repos.roadmap.list(1, TargetLanguage.GERMAN) == roadmap_before
         assert ctx.repos.sessions.latest_exam(1, TargetLanguage.GERMAN, SpeakingLevel.GUIDE) is None
         assert ctx.repos.progress.get(1, TargetLanguage.GERMAN).quests_completed == 0
+        assert (
+            ctx.repos.badges.highest_active_level(
+                1, TargetLanguage.GERMAN, TODAY + timedelta(days=91)
+            )
+            is None
+        )
 
 
 def test_admin_can_lower_then_revoke_levels_without_erasing_original_credentials(world):
@@ -614,7 +634,5 @@ def test_admin_changes_are_language_scoped_and_validated(world):
         )
         service = GuideAdministration(ctx.repos, ctx.clock)
         ctx.repos.accounts.set_access(actor.id, enabled=False, listed=True)
-        from skillvoyage.errors import AuthorizationError
-
         with pytest.raises(AuthorizationError):
             service.adjust(actor, 4, TargetLanguage.GERMAN, SpeakingLevel.GUIDE, "Denied")

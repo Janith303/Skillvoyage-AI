@@ -8,7 +8,7 @@ interface Props {
   source?: "exam" | "admin";
 }
 
-/** The seal a guide earns by passing a spoken exam. Only the server issues badges. */
+/** Distinguish exam-earned credentials from administrator-approved language levels. */
 export default function VerifiedBadge({ language, level, expires, source = "exam" }: Props) {
   return (
     <span className="verified" title={source === "admin" ? "Verification granted by a platform administrator" : "Verified by a passed spoken exam"}>

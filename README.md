@@ -120,9 +120,13 @@ One supervisor and four specialists share one memory (SQLite). Every agent is th
 
 Rules are plain code, not prompts, so no model can bend them: turn order, the exam time limit,
 difficulty moving one step at a time, exam eligibility (every quest done, one exam at a time,
-retake cooldown), a pass mark of 75, badges only from `ExamService` on an ended exam, ranking weights
+retake cooldown), a pass mark of 75, exam badges from `ExamService` on an ended exam, ranking weights
 40/30/15/15, a 12-month badge expiry, and reviews only after a completed trip. Anything a user or
 tourist types is passed to the agents as untrusted data (`safety.py`).
+
+Admins can also grant, adjust or revoke a guide's language verification in **Administration →
+Guide controls**. These approvals are labelled separately, audited with a reason, and never
+fabricate exam scores or quest completion. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md).
 
 ## Layout
 

@@ -18,7 +18,7 @@ def _load_seed() -> list[dict[str, Any]]:
 def seed_demo_data(repos: Repositories, today: date) -> list[int]:
     """Insert the synthetic workers and return their ids in file order.
 
-    This is the only place besides ``ExamService`` that writes badges, and only for fake data.
+    This loader writes only synthetic demo badges; real grants use exam or admin services.
     """
     ids: list[int] = []
     for entry in _load_seed():
