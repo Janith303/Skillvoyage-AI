@@ -76,8 +76,8 @@ export const api = {
       `/sessions/${sessionId}`,
     ),
 
-  sendVoiceAnswer: (sessionId: number, audio: Blob) =>
-    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers`, {
+  sendVoiceAnswer: (sessionId: number, audio: Blob, uiLanguage: "en" | "si") =>
+    request<VoiceAnswerOutcome>(`/sessions/${sessionId}/voice-answers?ui_language=${uiLanguage}`, {
       method: "POST",
       headers: { "Content-Type": audio.type.split(";")[0] || "audio/webm" },
       body: audio,
@@ -86,10 +86,10 @@ export const api = {
   sessionSpeechUrl: (sessionId: number, turnIndex: number) =>
     `${BASE_URL}/sessions/${sessionId}/turns/${turnIndex}/audio`,
 
-  sendAnswer: (sessionId: number, text: string, elapsedSeconds?: number) =>
+  sendAnswer: (sessionId: number, text: string, elapsedSeconds: number | undefined, uiLanguage: "en" | "si") =>
     request<TurnOutcome>(`/sessions/${sessionId}/answers`, {
       method: "POST",
-      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds }),
+      body: JSON.stringify({ text, elapsed_seconds: elapsedSeconds, ui_language: uiLanguage }),
     }),
 
   search: (language: Language, town?: string) =>

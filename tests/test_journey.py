@@ -234,13 +234,27 @@ def test_live_exam_path_issues_real_badges_instead_of_preview_credits(journey_se
 
 
 @pytest.mark.parametrize(
-    ("name", "language", "greeting"),
+    ("name", "language", "greeting", "english_meaning", "sinhala_meaning"),
     [
-        ("Russian", "ru", "Здравствуйте"),
-        ("Chinese", "zh", "你好"),
+        (
+            "Russian",
+            "ru",
+            "Здравствуйте",
+            "Hello! What is your name?",
+            "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+        ),
+        (
+            "Chinese",
+            "zh",
+            "你好",
+            "Hello! What is your name?",
+            "ආයුබෝවන්! ඔබේ නම කුමක්ද?",
+        ),
     ],
 )
-def test_guided_quests_use_the_workers_selected_language(journey_setup, name, language, greeting):
+def test_guided_quests_include_meanings_in_the_workers_selected_language(
+    journey_setup, name, language, greeting, english_meaning, sinhala_meaning
+):
     client, _, intake, _ = journey_setup
     state = intake.start(
         f"I am a driver for 8 years in Kandy. I know the local routes well. No {name} yet.",
@@ -255,3 +269,6 @@ def test_guided_quests_use_the_workers_selected_language(journey_setup, name, la
     )
     assert response.status_code == 200
     assert greeting in response.json()["agent_text"]
+    details = client.get(f"/sessions/{response.json()['session_id']}").json()
+    assert details["turns"][0]["english_meaning"] == english_meaning
+    assert details["turns"][0]["sinhala_meaning"] == sinhala_meaning

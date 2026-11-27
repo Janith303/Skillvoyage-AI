@@ -36,6 +36,8 @@ export interface Turn {
   index: number;
   speaker: Speaker;
   text: string;
+  english_meaning?: string | null;
+  sinhala_meaning?: string | null;
   timed_out: boolean;
   assessment: TurnAssessment | null;
 }

@@ -219,7 +219,14 @@ class SessionService:
 
     # ------------------------------------------------------------------ turns
 
-    def add_agent_turn(self, session_id: int, text: str) -> Turn:
+    def add_agent_turn(
+        self,
+        session_id: int,
+        text: str,
+        *,
+        english_meaning: str | None = None,
+        sinhala_meaning: str | None = None,
+    ) -> Turn:
         """Record what the agent says. Only allowed when it is the agent's turn."""
         session = self._require(session_id)
         if not text.strip():
@@ -229,7 +236,13 @@ class SessionService:
         if turns and turns[-1].speaker is Speaker.AGENT:
             msg = "It is the worker's turn to speak; wait for their answer"
             raise ValidationError(msg)
-        turn = self._repos.sessions.add_turn(session_id, Speaker.AGENT, text.strip())
+        turn = self._repos.sessions.add_turn(
+            session_id,
+            Speaker.AGENT,
+            text.strip(),
+            english_meaning=english_meaning,
+            sinhala_meaning=sinhala_meaning,
+        )
         if session.kind is SessionKind.EXAM:
             self._repos.sessions.set_outcome(
                 session_id,

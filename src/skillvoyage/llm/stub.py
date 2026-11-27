@@ -42,6 +42,89 @@ _SPOKEN: Final[dict[str, tuple[str, ...]]] = {
         "Danke! Was schulde ich Ihnen?",
     ),
 }
+_PRACTICE_MEANINGS: Final[dict[str, tuple[str, str]]] = {
+    "Guten Tag! Wie heißen Sie?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "Freut mich! Woher kommen Sie?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "Wie komme ich zum Bahnhof?": ("How do I get to the train station?", "දුම්රිය ස්ථානයට යන්නේ කෙසේද?"),
+    "Wie weit ist das? Was kostet die Fahrt?": (
+        "How far is it? How much does the ride cost?",
+        "එය කොපමණ දුරද? ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Ich bin mit der Fahrt unzufrieden. Können Sie helfen?": (
+        "I am unhappy with the ride. Can you help?",
+        "ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "Vielen Dank. Können Sie mir eine andere Lösung anbieten?": (
+        "Thank you. Can you offer me another solution?",
+        "බොහොම ස්තුතියි. ඔබට වෙනත් විසඳුමක් යෝජනා කළ හැකිද?",
+    ),
+    "Guten Tag! Was kostet die Fahrt?": (
+        "Hello! How much does the ride cost?",
+        "ආයුබෝවන්! ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Ist das der Preis für die ganze Fahrt?": (
+        "Is that the price for the whole ride?",
+        "එය මුළු ගමනටම ඇති මිලද?",
+    ),
+    "Здравствуйте! Как вас зовут?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "Очень приятно! Откуда вы?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "Как добраться до вокзала?": (
+        "How do I get to the train station?",
+        "දුම්රිය ස්ථානයට යන්නේ කෙසේද?",
+    ),
+    "Это далеко? Сколько стоит поездка?": (
+        "Is it far? How much does the trip cost?",
+        "එය දුරද? ගමනට කොපමණ මුදලක් වැය වේද?",
+    ),
+    "Я недоволен поездкой. Вы можете помочь?": (
+        "I am unhappy with the trip. Can you help?",
+        "ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "Можете предложить другое решение?": (
+        "Can you suggest another solution?",
+        "ඔබට වෙනත් විසඳුමක් යෝජනා කළ හැකිද?",
+    ),
+    "Здравствуйте! Сколько стоит поездка?": (
+        "Hello! How much does the trip cost?",
+        "ආයුබෝවන්! ගමන් ගාස්තුව කොපමණද?",
+    ),
+    "Это цена за всю поездку?": (
+        "Is this the price for the whole trip?",
+        "මෙය මුළු ගමනටම ඇති මිලද?",
+    ),
+    "你好! 你叫什么名字?": ("Hello! What is your name?", "ආයුබෝවන්! ඔබේ නම කුමක්ද?"),
+    "很高兴认识你! 你来自哪里?": (
+        "Nice to meet you! Where are you from?",
+        "ඔබ හමුවීම සතුටක්! ඔබ කොහෙන්ද?",
+    ),
+    "请问去火车站怎么走?": (
+        "How do I get to the train station?",
+        "දුම්රිය ස්ථානයට යන්නේ කෙසේද?",
+    ),
+    "远吗? 车费多少钱?": (
+        "Is it far? How much is the fare?",
+        "එය දුරද? ගාස්තුව කොපමණද?",
+    ),
+    "我对这次行程不满意。你可以帮忙吗?": (
+        "I am unhappy with this trip. Can you help?",
+        "මෙම ගමන ගැන මට සෑහීමකට පත් නොවේ. ඔබට උදව් කළ හැකිද?",
+    ),
+    "你可以提供其他解决办法吗?": (
+        "Can you offer another solution?",
+        "ඔබට වෙනත් විසඳුමක් ඉදිරිපත් කළ හැකිද?",
+    ),
+    "你好! 车费多少钱?": ("Hello! How much is the fare?", "ආයුබෝවන්! ගාස්තුව කොපමණද?"),
+    "这是整个行程的价格吗?": (
+        "Is this the price for the whole trip?",
+        "මෙය මුළු ගමනටම ඇති මිලද?",
+    ),
+}
 _FINAL_TEXT: Final[str] = "(offline stub model) Done."
 
 
@@ -147,6 +230,15 @@ def _act_on_session(names: set[str], result: dict[str, Any]) -> ToolCall | None:
                 }
                 lines = prices.get(language, prices["de"])
         text = lines[min(answers, len(lines) - 1)]
+        if kind == "quest":
+            english_meaning, sinhala_meaning = _PRACTICE_MEANINGS[text]
+            return _call(
+                "say_to_worker",
+                session_id=session_id,
+                text=text,
+                english_meaning=english_meaning,
+                sinhala_meaning=sinhala_meaning,
+            )
         return _call("say_to_worker", session_id=session_id, text=text)
     return None
 

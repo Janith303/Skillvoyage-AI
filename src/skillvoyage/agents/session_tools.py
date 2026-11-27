@@ -5,7 +5,7 @@ from dataclasses import asdict
 from typing import Any
 
 from skillvoyage.agents.context import AppContext
-from skillvoyage.agents.tools import Tool, arg_int, arg_str, object_schema
+from skillvoyage.agents.tools import Tool, arg_int, arg_optional_str, arg_str, object_schema
 from skillvoyage.domain.learning import Mistake, SessionKind, Speaker
 from skillvoyage.errors import ValidationError
 from skillvoyage.safety import wrap_untrusted
@@ -129,12 +129,35 @@ def say_to_worker_tool(ctx: AppContext, kinds: Sequence[SessionKind]) -> Tool:
             allowed = ", ".join(k.value for k in kinds)
             msg = f"You may only speak in {allowed} sessions, not {session.kind.value}"
             raise ValidationError(msg)
-        turn = ctx.sessions.add_agent_turn(session_id, arg_str(args, "text"))
+        english_meaning = arg_optional_str(args, "english_meaning")
+        sinhala_meaning = arg_optional_str(args, "sinhala_meaning")
+        if session.kind is SessionKind.QUEST and (not english_meaning or not sinhala_meaning):
+            msg = "Practice quest lines need both English and Sinhala meanings."
+            raise ValidationError(msg)
+        if session.kind is SessionKind.EXAM and (english_meaning or sinhala_meaning):
+            msg = "Exam lines must not include translations."
+            raise ValidationError(msg)
+        turn = ctx.sessions.add_agent_turn(
+            session_id,
+            arg_str(args, "text"),
+            english_meaning=english_meaning,
+            sinhala_meaning=sinhala_meaning,
+        )
         return {"said": True, "turn_index": turn.index}
 
     return Tool(
         "say_to_worker",
-        "Say your next line to the worker. One short line at a time; it is then their turn.",
-        object_schema({**SESSION_ID_SCHEMA, "text": {"type": "string"}}, ["session_id", "text"]),
+        "Say your next line to the worker. For practice quests, also provide its English and "
+        "Sinhala meanings separately; do not include translations in the spoken text. Exams "
+        "must not include meanings.",
+        object_schema(
+            {
+                **SESSION_ID_SCHEMA,
+                "text": {"type": "string"},
+                "english_meaning": {"type": "string"},
+                "sinhala_meaning": {"type": "string"},
+            },
+            ["session_id", "text"],
+        ),
         handler,
     )
